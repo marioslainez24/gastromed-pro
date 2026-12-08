@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}FibroScan · {{ p.first_names }} {{ p.last_names }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ p.first_names }} {{ p.last_names }}</h1><span class="pill mono">{{ p.mrn }}</span></div>
+{% include "labs/_ptabs.html" %}
+<section class="card">
+  <div class="row-between"><h2>Elastografía (FibroScan)</h2>
+    {% if can('clinico.editar') and can('notas.finalizar') %}<a class="btn btn-primary" href="{{ url_for('fibro.new', patient_id=p.id) }}">＋ Nuevo FibroScan</a>{% endif %}</div>
+  <p class="muted small">Escriba los valores que dio el equipo y el programa arma una hoja detallada interpretada según Baveno VII, la guía
+    EASL–EASD–EASO de MASLD 2024, la guía AASLD 2023 y la guía EASL de pruebas no invasivas 2021. Usted revisa la conclusión antes de emitirla.</p>
+  {% if studies %}
+  <table class="table"><thead><tr><th>Fecha</th><th>Rigidez</th><th>CAP</th><th>Interpretación</th><th></th></tr></thead><tbody>
+  {% for s in studies %}<tr {% if s.status == 'anulado' %}class="is-off"{% endif %}>
+    <td>{{ fmt_birth(s.performed_on) }}</td><td><b>{{ ('%.1f' % s.d.lsm).replace('.', ',') }}</b> kPa</td>
+    <td>{% if s.d.cap %}{{ s.d.cap|round|int }} dB/m{% else %}—{% endif %}</td>
+    <td class="small">{{ s.conclusion.split('\n')[0] }}{% if s.status == 'anulado' %} <span class="tag tag-danger">Anulado</span>{% endif %}</td>
+    <td><a href="{{ url_for('fibro.view', study_id=s.id) }}">Ver →</a></td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">Aún no hay estudios de elastografía.</p>{% endif %}
+</section>
+{% endblock %}

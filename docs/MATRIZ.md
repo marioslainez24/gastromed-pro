@@ -184,3 +184,7 @@ Actualizada: 1 de noviembre de 2026 · versión 0.21.0 (publicada) · ver tambi�
 | Paletas de colores del informe de endoscopia (6, elegibles en Ajustes, con ejemplo) | ✅ probado (pruebas + PDF); publicado en v0.31.0 |
 | Varias clínicas con sus propios logos; menú «Clínica (logos del informe)» en cada informe de endoscopia | ✅ probado (pruebas + navegador); en v0.32.0, sin publicar |
 | 18 paletas de colores del informe (contraste comprobado) | ✅ probado (pruebas + PDF); en v0.32.0, sin publicar |
+| Clínica actual: recetas, órdenes, documentos y hojas con los logos de la clínica donde trabaja | ✅ probado (pruebas + navegador); en v0.33.0, sin publicar |
+| Acceso desde fuera del consultorio con red privada gratuita (NetBird), guía en Ajustes, PC sin suspenderse | ✅ programado y probado en pruebas; 🟡 falta probar en su PC y celular reales; 🔌 NetBird (gratis) |
+| Tipos de consulta con su plantilla al crear la nota (ejemplos: reflujo, cirrosis, postendoscopia) | ✅ probado (pruebas + navegador); en v0.33.0, sin publicar |
+| FibroScan: hoja detallada interpretada según Baveno VII, EASL–EASD–EASO 2024, AASLD 2023, EASL 2021 | ✅ probado (casos de referencia + PDF + navegador); 🟡 revisión clínica del Dr. Lainez; en v0.33.0, sin publicar |

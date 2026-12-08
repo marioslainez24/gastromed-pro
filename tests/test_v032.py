@@ -63,7 +63,8 @@ def test_clinicas_con_sus_logos_y_menu_en_el_informe(env):
     assert json.loads(db.execute("SELECT data FROM procedures WHERE id = ?", (proc,)).fetchone()[0])["letterhead"] == lh
     cols = _colors(med.get(f"/procedimientos/{proc}/pdf").data)
     assert any(_is(c, (0, 0, 200)) for c in cols) and not any(_is(c, (200, 0, 0)) for c in cols)   # hospital
-    # el siguiente informe propone la misma clínica
+    # v0.33: un informe nuevo propone la «clínica actual» del usuario
+    med.post("/clinica-actual", data={"csrf_token": tok, "membrete": lh})
     proc2 = new_proc(med, create_patient(med, document_number="0801199077777", first_names="Otro"), tok, "colonoscopia")
     assert json.loads(db.execute("SELECT data FROM procedures WHERE id = ?", (proc2,)).fetchone()[0])["letterhead"] == lh
     # un id ajeno o inventado no se guarda

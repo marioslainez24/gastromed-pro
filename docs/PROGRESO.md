@@ -20,6 +20,33 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
+## Etapa 33 · 8-dic-2026 · Logos por clínica en todo, acceso desde fuera, tipos de consulta y FibroScan (v0.33.0 · en `desarrollo`, espera su «ya»)
+
+- **Clínica actual (logos en recetas y documentos):** botón «📍 <clínica>» en la barra de arriba (solo si hay clínicas agregadas): «¿Dónde
+  está trabajando ahora?». Se guarda por usuario (`users.current_letterhead`). Recetas, órdenes, documentos clínicos y hojas de FibroScan
+  nuevos guardan la clínica (`letterhead_id`) y su PDF sale con sus logos; «Imprimir todo» respeta la de cada papel; hojas educativas y de
+  preparación usan la actual. Un informe de endoscopia nuevo propone la clínica actual. Migración 0026.
+- **Acceso desde fuera del consultorio (gratis):** se verificó (8-dic-2026) que el plan gratis de Tailscale y el de ZeroTier son SOLO para
+  uso no comercial; se eligió **NetBird** (plan gratis: 5 usuarios, 100 equipos; sus condiciones no lo limitan a uso personal). Ajustes →
+  «Acceso desde fuera»: explicación, dirección detectada (rango 100.64.0.0/10, `app/netinfo.py`), pasos (cuenta con su Gmail, NetBird en la
+  PC y en el celular), firewall y recomendaciones (usuarios sin verificación en dos pasos). El lanzador incluye la dirección privada en el
+  certificado https, la muestra en la ventana negra («Desde fuera: https://100.…:8443») y en Windows evita que la PC se suspenda mientras
+  el programa está abierto (`SetThreadExecutionState`). 🟡 Falta probar en su PC y celular reales.
+- **Tipos de consulta:** al crear una nota, «¿Qué tipo de consulta es?» (sus plantillas). La nota sale con su texto (solo campos vacíos;
+  antecedentes y motivo de preconsulta mandan) y su formato. Ajustes → Frases y plantillas: «Agregar ejemplos (reflujo, cirrosis,
+  postendoscopia)» (`app/consult_types.py`, guías con «____», sin hallazgos inventados) y «＋ Nuevo tipo de consulta».
+- **FibroScan** (pestaña nueva del paciente): parámetros del equipo (rigidez, IQR, mediciones válidas, éxito, CAP, IQR del CAP, sonda,
+  ayuno), etiología, plaquetas/IMC/AST/ALT (tomados del expediente), factores de confusión. «Interpretar» aplica (`app/fibroscan.py`, cada
+  frase con su fuente): confiabilidad de Boursier 2013 (IQR/mediana), 10 mediciones y ayuno (EASL–ALEH 2015); fibrosis en MASLD/MetALD
+  (<8 / 8–12 / ≥12 kPa, EASL–EASD–EASO 2024 y AASLD 2023), alcohol (EASL 2021, repetir tras 1 semana si AST/GGT >2× LSN), CBP ≥10, CEP ≥9,5;
+  Baveno VII para todas (EHCAc <10 / 10–15 / ≥15; HTPCS ≥25 —no en obesos con MASLD—, ≤15 + plaquetas ≥150 000 la descarta, regla de 5
+  para probable; evitar endoscopia de tamizaje <20 y >150 000); CAP S1 248 / S2 268 / S3 280 (y aviso con sonda XL); FIB-4 si hay datos.
+  El médico corrige la conclusión y emite (inmutable, huella, anular con motivo; migración 0027 `elastography_studies`). PDF: resultados
+  con referencias, conclusión destacada, escalas de color de rigidez y CAP, interpretación con referencias numeradas, estudios anteriores,
+  firma y bibliografía; usa el estilo y la paleta del informe y los logos de la clínica.
+- Pruebas: 264 pasan (`tests/test_v033.py`: 30+ casos de referencia en cada punto de corte, flujo completo, inmutabilidad, logos por
+  clínica, tipos de consulta, acceso desde fuera y certificado). Navegador sin errores. La prueba del ejecutable la corre GitHub al publicar.
+
 ## Etapa 32 · 8-dic-2026 · Varias clínicas, cada una con sus logos, y 18 paletas (v0.32.0 · en `desarrollo`, espera su «ya»)
 
 - Pedido del Dr. Lainez: «si voy a clínicas diferentes tendré que cambiar el logo». Eligió un **menú en cada informe** (no un usuario

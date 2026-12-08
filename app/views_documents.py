@@ -174,10 +174,11 @@ def doc_new(patient_id):
             digest = hashlib.sha256(json.dumps({"t": final_title, "b": final_body, "d": data, "p": p["id"], "at": issued},
                                                ensure_ascii=False, sort_keys=True).encode()).hexdigest()
             with write_tx(db):
-                db.execute("INSERT INTO clinical_documents(id, org_id, patient_id, kind, title, data, body, author_id, issued_at, content_sha256)"
-                           " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                from .views_extras import current_letterhead_id
+                db.execute("INSERT INTO clinical_documents(id, org_id, patient_id, kind, title, data, body, author_id, issued_at, content_sha256,"
+                           " letterhead_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                            (did, g.user["org_id"], p["id"], kind, final_title, json.dumps(data, ensure_ascii=False), final_body,
-                            g.user["id"], issued, digest))
+                            g.user["id"], issued, digest, current_letterhead_id()))
                 audit("documento_emitido", "documento", did, {"paciente": p["id"], "tipo": kind}, db=db)
             flash("Documento emitido. Imprímalo y fírmelo.", "ok")
             return redirect(url_for("docs.doc_view", doc_id=did))
@@ -206,7 +207,7 @@ def doc_pdf(doc_id):
     size = request.args.get("papel") or s["paper_size"]
     if size not in ("carta", "a4"):
         abort(400)
-    data = document_pdf(d, p, s, size, load_assets(g.user["org_id"]))
+    data = document_pdf(d, p, s, size, load_assets(g.user["org_id"], d["letterhead_id"]))
     audit("documento_pdf_generado", "documento", d["id"], {"papel": size})
     resp = make_response(data)
     resp.headers["Content-Type"] = "application/pdf"

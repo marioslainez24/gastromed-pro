@@ -163,6 +163,12 @@ def new():
             template = request.form.get("template")
         if kind not in ("primera", "subsecuente") or template not in TEMPLATES:
             abort(400)
+        ctype = None
+        if request.method == "POST" and request.form.get("tipo"):     # v0.33: tipo de consulta = plantilla del médico
+            ctype = db.execute("SELECT * FROM note_templates WHERE id = ? AND org_id = ? AND active = 1",
+                               (request.form["tipo"], g.user["org_id"])).fetchone() or abort(400)
+            if ctype["template"] in TEMPLATES:
+                template = ctype["template"]
         nid = new_id()
         start = {"vitales": {}}
         from .antecedents import compose_text
@@ -174,14 +180,21 @@ def new():
             start["vitales"] = json.loads(intake["vitals"])
             if intake["motivo"]:
                 start["motivo"] = intake["motivo"]
+        if ctype:     # el texto del tipo de consulta llena solo los campos vacíos (antecedentes y motivo de la preconsulta mandan)
+            for k, v in json.loads(ctype["fields"]).items():
+                if k in TEXT_FIELDS and v and not start.get(k):
+                    start[k] = v
         with write_tx(db):
             db.execute("INSERT INTO clinical_notes(id, org_id, patient_id, appointment_id, author_id, kind, template, fields, status,"
                        " created_at, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                        (nid, g.user["org_id"], p["id"], appt_id, g.user["id"], kind, template,
                         json.dumps(start, ensure_ascii=False, sort_keys=True), "borrador", utcnow(), utcnow(), g.user["id"]))
-            audit("nota_creada", "nota", nid, {"paciente": p["id"]}, db=db)
+            audit("nota_creada", "nota", nid, {"paciente": p["id"], "tipo_consulta": ctype["name"] if ctype else None}, db=db)
         return redirect(url_for("notes.view", note_id=nid))
-    return render_template("notas/nueva.html", p=p, appointment_id=appt_id, suggested="subsecuente" if has_prior else "primera")
+    ctypes = db.execute("SELECT id, name, template FROM note_templates WHERE org_id = ? AND active = 1 ORDER BY name COLLATE NOCASE",
+                        (g.user["org_id"],)).fetchall()
+    return render_template("notas/nueva.html", p=p, appointment_id=appt_id, suggested="subsecuente" if has_prior else "primera",
+                           ctypes=ctypes)
 
 
 @bp.route("/<note_id>")
@@ -370,21 +383,26 @@ def print_all(note_id):
     size = request.args.get("papel") or s["paper_size"]
     if size not in ("carta", "a4"):
         abort(400)
-    assets = load_assets(g.user["org_id"])
+    cache = {}
+
+    def assets_for(lh):          # cada papel con los logos de la clínica con la que se emitió (v0.33)
+        if lh not in cache:
+            cache[lh] = load_assets(g.user["org_id"], lh)
+        return cache[lh]
     rx_ids, order_ids, doc_ids = visit_papers(db, n)
     parts = []
     allergies = db.execute("SELECT * FROM patient_allergies WHERE patient_id = ? AND active = 1", (p["id"],)).fetchall()
     for rid in rx_ids:
         r = db.execute("SELECT r.*, u.full_name AS author FROM prescriptions r JOIN users u ON u.id = r.author_id WHERE r.id = ?", (rid,)).fetchone()
         items = db.execute("SELECT * FROM prescription_items WHERE prescription_id = ? ORDER BY position", (rid,)).fetchall()
-        parts.append(P.prescription_pdf(r, items, p, s, size, allergies, assets))
+        parts.append(P.prescription_pdf(r, items, p, s, size, allergies, assets_for(r["letterhead_id"])))
     for oid in order_ids:
         o = _get_order(oid)
         items = db.execute("SELECT * FROM order_items WHERE order_id = ? ORDER BY position", (oid,)).fetchall()
-        parts.append(P.order_pdf(o, items, p, s, size, o["study_label"] or ORDER_TYPES[o["order_type"]], PRIORITIES[o["priority"]], assets))
+        parts.append(P.order_pdf(o, items, p, s, size, o["study_label"] or ORDER_TYPES[o["order_type"]], PRIORITIES[o["priority"]], assets_for(o["letterhead_id"])))
     for did in doc_ids:
         d = db.execute("SELECT * FROM clinical_documents WHERE id = ?", (did,)).fetchone()
-        parts.append(P.document_pdf(d, p, s, size, assets))
+        parts.append(P.document_pdf(d, p, s, size, assets_for(d["letterhead_id"])))
     if not parts:
         abort(409, description="Esta consulta no tiene recetas, órdenes ni documentos para imprimir.")
     w = PdfWriter()

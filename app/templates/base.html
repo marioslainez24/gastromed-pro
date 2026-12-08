@@ -30,6 +30,17 @@
   </form>
   {% endif %}
   <div class="top-actions">
+    {% if clinic_switch %}
+    <details class="clinic-switch">
+      <summary title="Clínica donde trabaja ahora: sus logos salen en recetas, órdenes, documentos e informes nuevos"><span aria-hidden="true">📍</span> <span class="cs-name">{{ clinic_switch.name }}</span></summary>
+      <form class="menu-pop" method="post" action="{{ url_for('extras.set_current_letterhead') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+        <p class="muted small">¿Dónde está trabajando ahora? Los documentos nuevos saldrán con los logos de esa clínica.</p>
+        <button class="btn btn-sm w100 {% if not clinic_switch.current %}btn-primary{% endif %}" type="submit" name="membrete" value="">Mi clínica (principal)</button>
+        {% for o in clinic_switch.options %}<button class="btn btn-sm w100 {% if clinic_switch.current == o.id %}btn-primary{% endif %}" type="submit" name="membrete" value="{{ o.id }}">{{ o.name }}</button>{% endfor %}
+      </form>
+    </details>
+    {% endif %}
     <button class="icon-btn" type="button" data-theme-toggle aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">◐</button>
     <details class="user-menu">
       <summary><span class="avatar" aria-hidden="true">{{ current_user.full_name[:1] }}</span><span class="user-name">{{ current_user.full_name }}</span></summary>

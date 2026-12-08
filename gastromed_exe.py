@@ -123,20 +123,22 @@ def port_in_use(port: int) -> bool:
 
 
 def lan_addresses() -> list[str]:
-    ips = set()
+    """Direcciones de esta PC: Wi-Fi del consultorio y, si está instalada, la red privada (NetBird, 100.64.0.0/10) (v0.33)."""
+    from app.netinfo import addresses
+    return addresses()
+
+
+def keep_awake():
+    """Windows: que la PC no se suspenda mientras el programa está abierto (la pantalla sí puede apagarse). Se suelta sola al
+    cerrar el programa. Necesario para usarlo desde el celular o desde fuera del consultorio (v0.33)."""
+    if os.name != "nt":
+        return False
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("192.168.0.1", 9))
-        ips.add(s.getsockname()[0])
-        s.close()
-    except OSError:
-        pass
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ips.add(info[4][0])
-    except OSError:
-        pass
-    return sorted(ip for ip in ips if not ip.startswith(("127.", "169.254.")))
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        return bool(ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def ensure_certificate(datos: Path, ips: list[str]):
@@ -277,11 +279,15 @@ def main():
     print(f"  GastroMed Pro {APP_VERSION}")
     print("=" * 66)
     print(f"  En esta PC:        http://localhost:{PORT}")
-    for ip in ips:
+    from app.netinfo import split
+    lan, remote = split(ips)
+    for ip in lan:
         if https_ok:
             print(f"  Desde el celular:  https://{ip}:{HTTPS_PORT}   (mismo Wi-Fi, conexión cifrada)")
         else:
             print(f"  Desde el celular:  http://{ip}:{PORT}   (mismo Wi-Fi)")
+    for ip in remote:
+        print(f"  Desde fuera:       https://{ip}:{HTTPS_PORT}   (red privada NetBird; vea Ajustes > Acceso desde fuera)")
     if https_ok and ips:
         print("    La primera vez el celular dirá «La conexión no es privada»: toque «Configuración")
         print("    avanzada» y luego «Continuar». Es normal: el certificado lo creó esta PC, no una empresa externa.")
@@ -304,6 +310,8 @@ def main():
             subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             pass
+    if keep_awake():
+        print("  Esta PC no se suspenderá mientras el programa esté abierto (la pantalla sí puede apagarse).")
     threading.Thread(target=backup_loop, args=(app,), daemon=True).start()
     threading.Thread(target=reminder_loop, args=(app,), daemon=True).start()
     if not no_browser:

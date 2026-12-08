@@ -1,0 +1,11 @@
+{# Interpretación con su fuente (res puede ser objeto Result o dict guardado) #}
+{% macro block(title, items, FS) %}{% if items %}<h3>{{ title }}</h3><ul class="fs-list">
+  {% for t, src in items %}<li>{{ t }} <span class="fs-src" title="{{ FS.SOURCES[src] }}">[{{ FS.SOURCES[src].split(' (')[0] }}]</span></li>{% endfor %}
+</ul>{% endif %}{% endmacro %}
+{% macro all(res, FS) %}
+  {{ block('Calidad del estudio', res.quality, FS) }}
+  {{ block('Precauciones', res.cautions, FS) }}
+  {{ block('Fibrosis (rigidez hepática)', res.fibrosis, FS) }}
+  {{ block('Hipertensión portal (Baveno VII)', res.portal, FS) }}
+  {{ block('Esteatosis (CAP)', res.steatosis, FS) }}
+{% endmacro %}

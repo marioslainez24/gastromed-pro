@@ -115,10 +115,11 @@ def order_new():
         if not errors:
             oid = new_id()
             with write_tx(db):
+                from .views_extras import current_letterhead_id
                 db.execute("INSERT INTO orders(id, org_id, patient_id, note_id, order_type, indication, priority, responsible_id, expected_by,"
-                           " author_id, created_at, study_label) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                           " author_id, created_at, study_label, letterhead_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                            (oid, g.user["org_id"], p["id"], note_id, db_type, (request.form.get("indication") or "").strip()[:1000] or None,
-                            prio, resp, expected, g.user["id"], utcnow(), study_label))
+                            prio, resp, expected, g.user["id"], utcnow(), study_label, current_letterhead_id()))
                 pos = 0
                 for st in studies:
                     pos += 1
@@ -201,7 +202,7 @@ def order_pdf(order_id):
     if size not in ("carta", "a4"):
         abort(400)
     from .views_extras import load_assets
-    data = make(o, items, p, s, size, o["study_label"] or ORDER_TYPES[o["order_type"]], PRIORITIES[o["priority"]], load_assets(g.user["org_id"]))
+    data = make(o, items, p, s, size, o["study_label"] or ORDER_TYPES[o["order_type"]], PRIORITIES[o["priority"]], load_assets(g.user["org_id"], o["letterhead_id"]))
     audit("orden_pdf", "orden", o["id"])
     resp = make_response(data)
     resp.headers["Content-Type"] = "application/pdf"

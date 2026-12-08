@@ -202,6 +202,40 @@ def create_template(db, name, template, fields):
     return tid
 
 
+@bp.route("/plantillas/ejemplos", methods=["POST"])
+@require("clinico.editar")
+def template_examples():
+    """Agrega los tipos de consulta de ejemplo (control de reflujo, de cirrosis, postendoscopia) que aún no existan (v0.33)."""
+    from .consult_types import EXAMPLES
+    db = get_db()
+    names = {r[0] for r in db.execute("SELECT name FROM note_templates WHERE org_id = ?", (g.user["org_id"],))}
+    n = 0
+    with write_tx(db):
+        for name, fields in EXAMPLES:
+            if name not in names and create_template(db, name, "soap", fields):
+                n += 1
+    flash(f"Se agregaron {n} tipos de consulta de ejemplo. Revíselos y adáptelos a lo que usted pregunta." if n else
+          "Los tipos de consulta de ejemplo ya estaban agregados.", "ok")
+    return redirect(url_for("texts.phrases") + "#plantillas")
+
+
+@bp.route("/plantillas/nueva", methods=["POST"])
+@require("clinico.editar")
+def template_new():
+    """Crear un tipo de consulta desde cero (sin tener que escribir antes una nota) (v0.33)."""
+    from .views_notes import TEXT_FIELDS
+    name = (request.form.get("name") or "").strip()[:80]
+    fields = {k: (request.form.get(f"f-{k}") or "").replace("\r\n", "\n") for k in TEXT_FIELDS}
+    db = get_db()
+    with write_tx(db):
+        tid = create_template(db, name, "soap", fields) if name else None
+    if not tid:
+        flash("Escriba el nombre y al menos un campo con texto.", "error")
+    else:
+        flash(f"Tipo de consulta «{name}» creado. Aparecerá al crear una nota nueva.", "ok")
+    return redirect(url_for("texts.phrases") + "#plantillas")
+
+
 @bp.route("/plantillas/<tid>", methods=["POST"])
 @require("clinico.editar")
 def template_update(tid):

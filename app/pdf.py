@@ -951,3 +951,158 @@ def sheet_pdf(title, body, s, size, assets=None) -> bytes:
 
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     return buf.getvalue()
+
+
+# ---- Hoja de FibroScan (v0.33.0, pedido del Dr. Lainez) ---------------------------------------------------------------------
+def _scale_bar(value, lo, hi, zones, ticks, unit, width, P):
+    """Barra horizontal con zonas de color, marcas de los puntos de corte y un triángulo en el valor del paciente."""
+    from reportlab.graphics.shapes import Drawing, Polygon, Rect, String
+    dw = Drawing(width, 46)
+    bar_y, bar_h, x0, w = 12, 9, 4, width - 8
+
+    def X(v):
+        return x0 + (max(lo, min(hi, v)) - lo) / (hi - lo) * w
+    for a, b, col in zones:
+        dw.add(Rect(X(a), bar_y, X(b) - X(a), bar_h, fillColor=colors.HexColor(col), strokeColor=None))
+    dw.add(Rect(x0, bar_y, w, bar_h, fillColor=None, strokeColor=colors.HexColor("#9aa5ab"), strokeWidth=0.5))
+    for t in ticks:
+        dw.add(Rect(X(t) - 0.3, bar_y - 2, 0.6, bar_h + 4, fillColor=INK, strokeColor=None))
+        dw.add(String(X(t), 2, (f"{t:g}".replace(".", ",")), fontName="Helvetica", fontSize=7.5, fillColor=MUTED, textAnchor="middle"))
+    if value is not None:
+        vx = X(value)
+        dw.add(Polygon([vx - 5, bar_y + bar_h + 10, vx + 5, bar_y + bar_h + 10, vx, bar_y + bar_h + 1], fillColor=P["accent"], strokeColor=None))
+        dw.add(String(vx, bar_y + bar_h + 12, f"{value:g}".replace(".", ",") + f" {unit}", fontName="Helvetica-Bold", fontSize=8.5,
+                      fillColor=P["accent"], textAnchor="middle"))
+    return dw
+
+
+def fibroscan_pdf(e, d, res, p, s, size, assets=None, previous=()) -> bytes:
+    from . import fibroscan as FS
+    style = s["report_style"] if s["report_style"] in REPORT_STYLES else "clasico"
+    X = _report_styles(style, s["report_palette"])
+    P = X["_pal"]
+    buf = io.BytesIO()
+    pagesize = LETTER if size == "carta" else A4
+    doc = SimpleDocTemplate(buf, pagesize=pagesize, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm, bottomMargin=20 * mm,
+                            title="Elastografía hepática (FibroScan)", author=s["doctor_display_name"], creator="GastroMed Pro")
+    width = pagesize[0] - 32 * mm
+    sub = [x for x in [s["specialty"], f"Colegiación: {s['license_number']}" if s["license_number"] else None, s["address"],
+                       f"Tel.: {s['phones']}" if s["phones"] else None] if x]
+    voided = e["status"] == "anulado"
+    story = _report_header(style, X, s["doctor_display_name"], sub, "ELASTOGRAFÍA HEPÁTICA DE TRANSICIÓN (FIBROSCAN)",
+                           f"Fecha: {fmt_birth(d['performed_on'])}", assets, width)
+    from datetime import date as _date
+    on = _date.fromisoformat(d["performed_on"])
+    doc_cell = "<b>Identidad:</b> sin documento" if p["document_type"] in (None, "", "sin_documento") else \
+        f"<b>{_e(label('document_type', p['document_type']))}:</b> {_e(p['document_number'] or '—')}"
+    cells = [(f"<b>Paciente:</b> {_e(p['first_names'])} {_e(p['last_names'])}", f"<b>Expediente:</b> {_e(p['mrn'])}"),
+             (doc_cell, f"<b>Edad:</b> {_e(age(p['birth_date'], on))} · <b>Sexo:</b> {_e(label('sex', p['sex']))}"),
+             (f"<b>Etiología:</b> {_e(FS.ETIOLOGIES.get(d['etiology'], '—'))}", f"<b>Sonda:</b> {_e(d['probe'])} · <b>Ayuno ≥2 h:</b> "
+              + {True: "sí", False: "no", None: "—"}[d.get("fasting")])]
+    if d.get("indication") or d.get("operator"):
+        cells.append((f"<b>Indicación:</b> {_e(d['indication'])}" if d.get("indication") else "",
+                      f"<b>Realizó:</b> {_e(d['operator'])}" if d.get("operator") else ""))
+    pt = Table([[Paragraph(a, X["body"]), Paragraph(b, X["body"])] for a, b in cells], colWidths=[width * 0.55, width * 0.45])
+    pt.setStyle(TableStyle(_patient_box_style(style, P)))
+    story += [Spacer(1, 5 * mm), pt, Spacer(1, 6 * mm)]
+
+    def H(t):
+        return _report_heading(style, X, t, width)
+
+    def n(x, dec=1):
+        return "—" if x is None else (f"{x:.{dec}f}".replace(".", ",") if dec else str(int(round(x))))
+    # ---- resultados -------------------------------------------------------------------------------------------------------------
+    rows = [["Parámetro", "Resultado", "Referencia"],
+            ["Rigidez hepática (mediana)", f"{n(d['lsm'])} kPa", "MASLD: <8 bajo · 8–12 intermedio · ≥12 alto. Baveno VII: <10 · 10–15 · ≥15"],
+            ["IQR", f"{n(d.get('iqr'))} kPa" if d.get("iqr") is not None else "—", ""],
+            ["IQR / mediana", f"{res['iqr_ratio']} %" if res.get("iqr_ratio") is not None else "—", "≤30 % confiable"],
+            ["Mediciones válidas", n(d.get("valid"), 0), "10"],
+            ["Tasa de éxito", f"{n(d.get('success'), 0)} %" if d.get("success") else "—", ""],
+            ["CAP (mediana)", f"{n(d.get('cap'), 0)} dB/m" if d.get("cap") is not None else "—", "S1 ≥248 · S2 ≥268 · S3 ≥280"],
+            ["IQR del CAP", f"{n(d.get('cap_iqr'), 0)} dB/m" if d.get("cap_iqr") is not None else "—", ""],
+            ["Plaquetas", (f"{int(round(d['plt'] * 1000)):,}".replace(",", " ") + " /mm3") if d.get("plt") is not None else "—",
+             "Baveno VII: 150 000 / 110 000"],
+            ["IMC", f"{n(d.get('bmi'))} kg/m²" if d.get("bmi") is not None else "—", ""],
+            ["FIB-4", n(d.get("fib4"), 2).replace(".", ",") if d.get("fib4") is not None else "—", "<1,3 bajo (<2,0 si ≥65 años) · >2,67 alto"]]
+    rows = [rows[0]] + [r for r in rows[1:] if r[1] != "—"]
+    t = Table([[Paragraph(f"<b>{c}</b>" if i == 0 else _e(c), X["body"] if j < 2 else X["small"]) for j, c in enumerate(r)]
+               for i, r in enumerate(rows)], colWidths=[width * 0.3, width * 0.2, width * 0.5])
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, P["grid"]), ("BACKGROUND", (0, 0), (-1, 0), P["light"]),
+                           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
+    story += [KeepTogether([H("Resultados del equipo"), Spacer(1, GAP_TITLE), t]), Spacer(1, GAP_SECTION)]
+    concl = Table([[Paragraph(_e(e["conclusion"]).replace("\n", "<br/>"), X["body"])]], colWidths=[width])
+    concl.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1, P["accent"]), ("BACKGROUND", (0, 0), (-1, -1), P["soft"]),
+                               ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                               ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 7)]))
+    story += [KeepTogether([H("Conclusión"), Spacer(1, GAP_TITLE), concl]), Spacer(1, GAP_SECTION)]
+    # ---- barras --------------------------------------------------------------------------------------------------------------------
+    verde, amarillo, naranja, rojo = "#cfe9d4", "#fbeab0", "#f6c995", "#efa7a0"
+    lsm_zones = [(2.5, 8, verde), (8, 12, amarillo), (12, 15, naranja), (15, 25, "#f2b38f"), (25, 40, rojo)]
+    bars = [Paragraph("<b>Rigidez hepática (kPa)</b>", X["small"]),
+            _scale_bar(min(d["lsm"], 40), 2.5, 40, lsm_zones, (8, 10, 12, 15, 20, 25), "kPa", width, P)]
+    if d["lsm"] > 40:
+        bars.append(Paragraph(f"Valor real {n(d['lsm'])} kPa (la escala se muestra hasta 40).", X["small"]))
+    if d.get("cap") is not None:
+        bars += [Spacer(1, 2 * mm), Paragraph("<b>CAP – esteatosis (dB/m)</b>", X["small"]),
+                 _scale_bar(d["cap"], 150, 400, [(150, 248, verde), (248, 268, amarillo), (268, 280, naranja), (280, 400, rojo)],
+                            (248, 268, 280), "dB/m", width, P)]
+    story += [KeepTogether([H("Escalas"), Spacer(1, GAP_TITLE)] + bars), Spacer(1, GAP_SECTION)]
+    # ---- interpretación ------------------------------------------------------------------------------------------------------------
+    used = []
+
+    def ref(src):
+        if src not in used:
+            used.append(src)
+        return used.index(src) + 1
+    for title, key in (("Calidad del estudio", "quality"), ("Precauciones", "cautions"), ("Fibrosis (rigidez hepática)", "fibrosis"),
+                       ("Hipertensión portal (Baveno VII)", "portal"), ("Esteatosis (CAP)", "steatosis")):
+        items = res.get(key) or []
+        if items:
+            paras = [Paragraph(f"• {_e(txt)} <font size='9' color='#5b6b77'>[{ref(src)}]</font>", X["body"]) for txt, src in items]
+            story += [KeepTogether([H(title), Spacer(1, GAP_TITLE)] + paras[:2]), *paras[2:], Spacer(1, GAP_SECTION)]
+    # ---- evolución -----------------------------------------------------------------------------------------------------------------
+    if previous:
+        ev = [["Fecha", "Rigidez", "CAP"]] + [[fmt_birth(dt), f"{n(pd.get('lsm'))} kPa", f"{n(pd.get('cap'), 0)} dB/m" if pd.get("cap") else "—"]
+                                              for dt, pd in previous] + [[fmt_birth(d["performed_on"]) + " (este estudio)", f"{n(d['lsm'])} kPa",
+                                                                         f"{n(d.get('cap'), 0)} dB/m" if d.get("cap") else "—"]]
+        te = Table([[Paragraph(f"<b>{c}</b>" if i == 0 else _e(c), X["body"]) for c in r] for i, r in enumerate(ev)],
+                   colWidths=[width * 0.4, width * 0.3, width * 0.3])
+        te.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, P["grid"]), ("BACKGROUND", (0, 0), (-1, 0), P["light"])]))
+        story += [KeepTogether([H("Estudios anteriores"), Spacer(1, GAP_TITLE), te]), Spacer(1, GAP_SECTION)]
+    # ---- firma (junto con la última sección; sin bloques anidados) ------------------------------------------------------------------
+    img = _sig_img(assets)
+    sig = Table([[img], [Paragraph(f"<b>{_e(s['doctor_display_name'])}</b>" + (f"<br/>Colegiación {_e(s['license_number'])}" if s["license_number"]
+                                                                                 else "") + "<br/>Nombre, firma y sello", X.get("sigsub", X["sub"]))]],
+                colWidths=[78 * mm], rowHeights=[16 * mm if img else 13 * mm, None])
+    sig.setStyle(TableStyle([("LINEBELOW", (0, 0), (0, 0), 0.8, INK), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+    outer = Table([[sig]], colWidths=[width])
+    outer.setStyle(TableStyle([("ALIGN", (0, 0), (0, 0), "RIGHT")]))
+    tail = []
+    while story and isinstance(story[-1], Spacer):
+        story.pop()
+    last = []
+    while story and not isinstance(story[-1], KeepTogether):
+        last.insert(0, story.pop())
+    if story:
+        last = list(story.pop()._content) + last
+    story += [KeepTogether(last + [Spacer(1, 10 * mm), outer]), Spacer(1, GAP_SECTION)]
+    refs = [Paragraph(f"[{i}] {_e(FS.SOURCES[src])}", X["small"]) for i, src in enumerate(used, 1)]
+    note = Paragraph("La interpretación aplica los puntos de corte de las guías citadas; no reemplaza el juicio clínico ni la biopsia cuando "
+                     "está indicada. Conclusión revisada y emitida por el médico.", X["small"])
+    story += [KeepTogether([Paragraph("<b>Referencias</b>", X["small"])] + refs + [Spacer(1, 2 * mm), note])]
+
+    def on_page(canvas, dd):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8.5)
+        canvas.setFillColor(MUTED)
+        canvas.drawRightString(pagesize[0] - 16 * mm, 11 * mm, f"Página {dd.page}")
+        if voided:
+            canvas.setFont("Helvetica-Bold", 60)
+            canvas.setFillColor(colors.Color(0.75, 0.1, 0.1, alpha=0.2))
+            canvas.translate(pagesize[0] / 2, pagesize[1] / 2)
+            canvas.rotate(35)
+            canvas.drawCentredString(0, 0, "ANULADO")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    return buf.getvalue()

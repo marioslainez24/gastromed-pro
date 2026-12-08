@@ -27,6 +27,48 @@ def letterheads(org_id, include_inactive=False):
                             " ORDER BY active DESC, name COLLATE NOCASE", (org_id,)).fetchall()
 
 
+def current_letterhead_id():
+    """Clínica en la que trabaja ahora este usuario (v0.33); None = «Mi clínica» (principal). Solo clínicas activas."""
+    if "_cur_lh" not in g:
+        r = get_db().execute("SELECT l.id FROM users u JOIN letterheads l ON l.id = u.current_letterhead AND l.org_id = u.org_id"
+                             " WHERE u.id = ? AND l.active = 1", (g.user["id"],)).fetchone()
+        g._cur_lh = r["id"] if r else None
+    return g._cur_lh
+
+
+@bp.app_context_processor
+def _clinic_switch():
+    """Selector «Clínica actual» en la barra de arriba (solo si hay clínicas agregadas)."""
+    if not getattr(g, "user", None):
+        return {}
+    try:
+        opts = letterheads(g.user["org_id"])
+    except Exception:  # noqa: BLE001  (p. ej. antes de migrar)
+        return {}
+    if not opts:
+        return {"clinic_switch": None}
+    cur = current_letterhead_id()
+    name = next((o["name"] for o in opts if o["id"] == cur), "Mi clínica")
+    return {"clinic_switch": {"current": cur, "name": name, "options": opts}}
+
+
+@bp.route("/clinica-actual", methods=["POST"])
+@require("clinico.ver")
+def set_current_letterhead():
+    db = get_db()
+    lh_id = request.form.get("membrete") or None
+    lh = get_letterhead(g.user["org_id"], lh_id) if lh_id else None
+    if lh_id and (not lh or not lh["active"]):
+        abort(400)
+    with write_tx(db):
+        db.execute("UPDATE users SET current_letterhead = ? WHERE id = ?", (lh["id"] if lh else None, g.user["id"]))
+        audit("clinica_actual_cambiada", "usuario", g.user["id"], {"clinica": lh["name"] if lh else "principal"}, db=db)
+    flash(f"Ahora trabaja en «{lh['name'] if lh else 'Mi clínica'}»: las recetas, órdenes, documentos e informes nuevos saldrán con "
+          "sus logos.", "ok")
+    nxt = request.form.get("next") or ""
+    return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("agenda.day"))
+
+
 def load_assets(org_id, letterhead=None) -> dict:
     """Logos, firma y colocación para los PDF. Con `letterhead` (id de una clínica extra, v0.32): los logos y la colocación de esa
     clínica; la firma es siempre la del médico (principal)."""

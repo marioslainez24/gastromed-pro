@@ -105,8 +105,10 @@ def new():
         if not errors:
             rid = new_id()
             with write_tx(db):
-                db.execute("INSERT INTO prescriptions(id, org_id, patient_id, note_id, author_id, issued_at, general_instructions)"
-                           " VALUES (?,?,?,?,?,?,?)", (rid, g.user["org_id"], p["id"], note_id, g.user["id"], utcnow(), general or None))
+                from .views_extras import current_letterhead_id
+                db.execute("INSERT INTO prescriptions(id, org_id, patient_id, note_id, author_id, issued_at, general_instructions, letterhead_id)"
+                           " VALUES (?,?,?,?,?,?,?,?)", (rid, g.user["org_id"], p["id"], note_id, g.user["id"], utcnow(), general or None,
+                                                         current_letterhead_id()))
                 for pos, it in enumerate(items, 1):
                     db.execute("INSERT INTO prescription_items(id, prescription_id, position, " + ", ".join(ITEM_FIELDS) +
                                ") VALUES (?,?,?," + ",".join("?" * len(ITEM_FIELDS)) + ")",
@@ -215,7 +217,7 @@ def pdf(rx_id):
         abort(400)
     allergies = db.execute("SELECT * FROM patient_allergies WHERE patient_id = ? AND active = 1", (p["id"],)).fetchall()
     from .views_extras import load_assets
-    data = prescription_pdf(r, items, p, s, size, allergies, load_assets(g.user["org_id"]))
+    data = prescription_pdf(r, items, p, s, size, allergies, load_assets(g.user["org_id"], r["letterhead_id"]))
     audit("receta_pdf_generado", "receta", r["id"], {"papel": size})
     resp = make_response(data)
     resp.headers["Content-Type"] = "application/pdf"

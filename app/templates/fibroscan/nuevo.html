@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% import "fibroscan/_interp.html" as I %}
+{% block title %}Nuevo FibroScan{% endblock %}
+{% block content %}
+<div class="page-head"><h1>FibroScan · {{ p.first_names }} {{ p.last_names }}</h1><span class="pill mono">{{ p.mrn }}</span></div>
+{% for e in errors %}<div class="flash flash-error" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% set ro = step == 'revisar' %}
+  <fieldset class="card"><legend>Estudio</legend>
+    <div class="grid4">
+      <label class="field">Fecha<input type="date" name="performed_on" value="{{ d.performed_on }}" required></label>
+      <label class="field">Sonda<select name="probe">{% for k, v in FS.PROBES.items() %}<option value="{{ k }}" {% if d.probe == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="field">Ayuno ≥ 2 horas<select name="fasting"><option value="1" {% if d.fasting != False %}selected{% endif %}>Sí</option><option value="0" {% if d.fasting == False %}selected{% endif %}>No</option></select></label>
+      <label class="field"><span>Realizó <span class="muted">· opcional</span></span><input name="operator" maxlength="120" value="{{ d.operator or '' }}"></label>
+    </div>
+    <label class="field">Etiología o sospecha<select name="etiology">{% for k, v in FS.ETIOLOGIES.items() %}<option value="{{ k }}" {% if d.etiology == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Indicación <span class="muted">· opcional</span></span><input name="indication" maxlength="500" value="{{ d.indication or '' }}" placeholder="Ej.: estadificación de fibrosis en MASLD"></label>
+  </fieldset>
+  <fieldset class="card"><legend>Resultados del equipo</legend>
+    <div class="grid4">
+      <label class="field">Rigidez hepática (mediana, kPa)<input name="lsm" inputmode="decimal" value="{{ d.lsm if d.lsm is not none else '' }}" required></label>
+      <label class="field">IQR (kPa)<input name="iqr" inputmode="decimal" value="{{ d.iqr if d.iqr is not none else '' }}"></label>
+      <label class="field">Mediciones válidas<input name="valid" inputmode="numeric" value="{{ d.valid if d.valid is not none else '' }}"></label>
+      <label class="field"><span>Tasa de éxito (%) <span class="muted">· opc.</span></span><input name="success" inputmode="numeric" value="{{ d.success if d.success is not none else '' }}"></label>
+      <label class="field">CAP (mediana, dB/m)<input name="cap" inputmode="decimal" value="{{ d.cap if d.cap is not none else '' }}"></label>
+      <label class="field"><span>IQR del CAP (dB/m) <span class="muted">· opc.</span></span><input name="cap_iqr" inputmode="decimal" value="{{ d.cap_iqr if d.cap_iqr is not none else '' }}"></label>
+    </div>
+    <p class="muted small">IQR/mediana se calcula solo.</p>
+  </fieldset>
+  <fieldset class="card"><legend>Datos clínicos para la interpretación</legend>
+    <div class="grid4">
+      <label class="field"><span>Plaquetas (×10³/µL)</span><input name="plt" inputmode="decimal" value="{{ d.plt if d.plt is not none else '' }}"></label>
+      <label class="field"><span>IMC (kg/m²) <span class="muted">· opc.</span></span><input name="bmi" inputmode="decimal" value="{{ d.bmi if d.bmi is not none else '' }}"></label>
+      <label class="field"><span>AST (U/L) <span class="muted">· opc.</span></span><input name="ast" inputmode="decimal" value="{{ d.ast if d.ast is not none else '' }}"></label>
+      <label class="field"><span>ALT (U/L) <span class="muted">· opc.</span></span><input name="alt" inputmode="decimal" value="{{ d.alt if d.alt is not none else '' }}"></label>
+    </div>
+    <input type="hidden" name="age" value="{{ d.age if d.age is not none else '' }}">
+    {% if pre and pre.lab_dates %}<p class="muted small">Tomado del expediente: {% for k, dt in pre.lab_dates.items() %}{{ {'plt':'plaquetas','ast':'AST','alt':'ALT'}[k] }} del {{ fmt_birth(dt) }}{% if not loop.last %}, {% endif %}{% endfor %}. Revise que sean recientes.</p>{% endif %}
+    <p class="small"><b>¿Algo que pueda elevar falsamente la rigidez?</b></p>
+    <div class="checks">{% for k, v in FS.CONFOUNDERS.items() %}<label class="check"><input type="checkbox" name="confounders" value="{{ k }}" {% if k in (d.confounders or []) %}checked{% endif %}> {{ v }}</label>{% endfor %}</div>
+    <div class="checks">
+      <label class="check"><input type="checkbox" name="ast_ggt_2x" value="1" {% if d.ast_ggt_2x %}checked{% endif %}> Alcohol: AST o GGT &gt; 2 veces el límite superior</label>
+      <label class="check"><input type="checkbox" name="bili_normal" value="1" {% if d.bili_normal %}checked{% endif %}> CEP: bilirrubina normal</label>
+      <label class="check"><input type="checkbox" name="no_stenosis" value="1" {% if d.no_stenosis %}checked{% endif %}> CEP: sin estenosis dominante</label>
+    </div>
+  </fieldset>
+  {% if prev %}<p class="muted small">Estudio anterior del {{ fmt_birth(prev.performed_on) }}: rigidez {{ prev.lsm }} kPa{% if prev.cap %}, CAP {{ prev.cap|round|int }} dB/m{% endif %}.</p>{% endif %}
+
+  {% if step == 'revisar' %}
+  <section class="card fs-preview">
+    <h2>Interpretación según las guías</h2>
+    <p><b>Rigidez {{ ('%.1f' % d.lsm).replace('.', ',') }} kPa</b>{% if res.iqr_ratio is not none %} · IQR/mediana {{ res.iqr_ratio }} %{% endif %}{% if d.cap %} · <b>CAP {{ d.cap|round|int }} dB/m</b>{% endif %}{% if d.fib4 %} · FIB-4 {{ d.fib4 }}{% endif %}</p>
+    {{ I.all(res, FS) }}
+    <label class="field"><span><b>Conclusión</b> (revise y corrija; es lo que firma usted)</span>
+      <textarea name="conclusion" rows="6" required>{{ conclusion }}</textarea></label>
+    <div class="btn-row"><button class="btn btn-primary" type="submit" name="step" value="emitir">Emitir hoja de FibroScan</button>
+      <button class="btn" type="submit" name="step" value="revisar">Volver a interpretar con los datos de arriba</button></div>
+  </section>
+  {% else %}
+  <div class="actions"><button class="btn btn-primary" type="submit" name="step" value="revisar">Interpretar →</button>
+    <a class="btn btn-quiet" href="{{ url_for('fibro.patient_list', patient_id=p.id) }}">Cancelar</a></div>
+  {% endif %}
+</form>
+{% endblock %}

@@ -516,3 +516,21 @@ def report_style_sample():
     resp.headers["Content-Type"] = "application/pdf"
     resp.headers["Content-Disposition"] = f'inline; filename="ejemplo-estilo-{st}.pdf"'
     return resp
+
+
+# ------------------------------------------------------------------------------------------------ acceso desde fuera (v0.33.0)
+@bp.route("/acceso-remoto")
+@require("ajustes.editar")
+def remote_access():
+    """Guía para usar el programa desde el celular u otro lugar con una red privada gratuita (NetBird), sin publicar el servidor
+    en internet. Muestra la dirección que detecta en esta PC."""
+    import os
+    from . import netinfo
+    db = get_db()
+    lan, remote = netinfo.split(netinfo.addresses())
+    port = os.environ.get("GASTROMED_HTTPS_PORT") or "8443"
+    no_mfa = db.execute("SELECT full_name FROM users WHERE org_id = ? AND active = 1 AND mfa_enabled = 0 ORDER BY full_name",
+                        (g.user["org_id"],)).fetchall()
+    here = request.remote_addr or ""
+    return render_template("ajustes/acceso.html", lan=lan, remote=remote, port=port, no_mfa=no_mfa, here=here,
+                           here_remote=netinfo.is_remote_net(here), https=bool(os.environ.get("GASTROMED_HTTPS_PORT")))

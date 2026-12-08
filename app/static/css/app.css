@@ -611,3 +611,18 @@ ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { margin: .15r
 .row-form input[name=name] { flex: 1 1 14rem; min-width: 0; }
 .callout { border-left: 4px solid var(--accent); background: var(--surface-2); padding: .6rem .8rem; border-radius: 6px; margin-bottom: .8rem; }
 .callout p { margin: 0; }
+/* v0.33: clínica actual en la barra de arriba */
+.clinic-switch { position: relative; }
+.clinic-switch summary { list-style: none; display: flex; align-items: center; gap: .3rem; cursor: pointer; padding: .3rem .7rem;
+  border: 1px solid var(--line); border-radius: 999px; font-size: .88rem; max-width: 16rem; }
+.clinic-switch summary::-webkit-details-marker { display: none; }
+.clinic-switch .cs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clinic-switch .menu-pop { display: grid; gap: .4rem; z-index: 30; }
+.clinic-switch .menu-pop p { margin: 0 0 .2rem; }
+@media (max-width: 640px) { .clinic-switch .cs-name { max-width: 6.5rem; } }
+/* v0.33: FibroScan */
+.fs-list { margin: .2rem 0 .8rem; padding-left: 1.2rem; }
+.fs-list li { margin: .25rem 0; }
+.fs-src { color: var(--muted); font-size: .8rem; }
+.fs-preview h3 { margin: .8rem 0 .2rem; font-size: 1rem; color: var(--accent); }
+.checks { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .2rem 0 .6rem; }

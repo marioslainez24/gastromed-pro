@@ -65,12 +65,10 @@ def _letterhead_choice(value):
     return lh["id"] if lh else None
 
 
-def _last_letterhead(db):
-    """Clínica (logos) del último informe de este médico, para proponerla en el siguiente (v0.32). Si fue «Mi clínica», None."""
-    r = db.execute("SELECT json_extract(data, '$.letterhead') FROM procedures WHERE org_id = ? AND author_id = ?"
-                   " ORDER BY created_at DESC LIMIT 1", (g.user["org_id"], g.user["id"])).fetchone()
-    lh = db.execute("SELECT id FROM letterheads WHERE id = ? AND org_id = ? AND active = 1", (r[0], g.user["org_id"])).fetchone() if r and r[0] else None
-    return lh["id"] if lh else None
+def _new_report_letterhead(db):
+    """Clínica propuesta para un informe nuevo: la «clínica actual» del usuario (v0.33)."""
+    from .views_extras import current_letterhead_id
+    return current_letterhead_id()
 
 
 # ------------------------------------------------------------------------------------------------ crear
@@ -92,7 +90,7 @@ def proc_new(patient_id):
             db.execute("INSERT INTO procedures(id, org_id, patient_id, appointment_id, kind, performed_on, patient_age_years, data, author_id,"
                        " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                        (pid, g.user["org_id"], p["id"], appt, kind, today, _age_years(p["birth_date"], today),
-                        json.dumps({"findings": [], "jars": [], "stents": [], "letterhead": _last_letterhead(db)}), g.user["id"], utcnow(), utcnow()))
+                        json.dumps({"findings": [], "jars": [], "stents": [], "letterhead": _new_report_letterhead(db)}), g.user["id"], utcnow(), utcnow()))
             audit("procedimiento_creado", "procedimiento", pid, {"paciente": p["id"], "tipo": kind}, db=db)
         return redirect(url_for("endo.proc_view", proc_id=pid))
     return render_template("endo/nuevo.html", p=p, appt=appt, KINDS=D.KINDS)
@@ -1130,7 +1128,8 @@ def sheet_pdf(patient_id, doc, kind):
     size = request.args.get("papel") or s["paper_size"]
     if size not in ("carta", "a4"):
         abort(400)
-    data = build(title, PS.fill(text, values), s, size, load_assets(g.user["org_id"]))
+    from .views_extras import current_letterhead_id
+    data = build(title, PS.fill(text, values), s, size, load_assets(g.user["org_id"], current_letterhead_id()))
     audit("hoja_procedimiento_generada", "paciente", p["id"], {"hoja": doc, "tipo": kind})
     resp = make_response(data)
     resp.headers["Content-Type"] = "application/pdf"

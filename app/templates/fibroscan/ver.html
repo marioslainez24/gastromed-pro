@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "fibroscan/_interp.html" as I %}
+{% block title %}FibroScan{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>FibroScan · <a href="{{ url_for('patients.view', patient_id=p.id) }}">{{ p.first_names }} {{ p.last_names }}</a></h1>
+  <p class="muted small">Estudio del {{ fmt_birth(e.performed_on) }} · emitido {{ fmt_dt(e.issued_at) }} por {{ e.author }}</p></div>
+  <span class="tag big {{ 'tag-danger' if e.status == 'anulado' else 'tag-ok' }}">{{ 'Anulado' if e.status == 'anulado' else 'Emitido' }}</span>
+</div>
+{% if e.status == 'anulado' %}<div class="flash flash-error">Anulado {{ fmt_dt(e.voided_at) }}: {{ e.void_reason }}</div>{% endif %}
+<div class="btn-row">
+  <a class="btn btn-primary" href="{{ url_for('fibro.pdf', study_id=e.id, papel='carta') }}" target="_blank" rel="noopener">PDF carta</a>
+  <a class="btn" href="{{ url_for('fibro.pdf', study_id=e.id, papel='a4') }}" target="_blank" rel="noopener">PDF A4</a>
+  <a class="btn btn-quiet" href="{{ url_for('fibro.patient_list', patient_id=p.id) }}">← Estudios de FibroScan</a>
+</div>
+<section class="card note-read fs-preview">
+  <p><b>Rigidez {{ ('%.1f' % d.lsm).replace('.', ',') }} kPa</b>{% if res.iqr_ratio is not none %} · IQR/mediana {{ res.iqr_ratio }} %{% endif %}{% if d.cap %} · <b>CAP {{ d.cap|round|int }} dB/m</b>{% endif %}{% if d.fib4 %} · FIB-4 {{ d.fib4 }}{% endif %} · sonda {{ d.probe }} · {{ FS.ETIOLOGIES[d.etiology] }}</p>
+  <h2>Conclusión</h2><p class="prewrap">{{ e.conclusion }}</p>
+  {{ I.all(res, FS) }}
+  <p class="muted small">Huella SHA-256 <span class="mono">{{ e.content_sha256[:16] }}…</span></p>
+</section>
+{% if e.status == 'emitido' and can('clinico.editar') and can('notas.finalizar') %}
+<details class="card"><summary>Anular estudio</summary>
+  <form method="post" action="{{ url_for('fibro.void', study_id=e.id) }}" class="stack mt">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field">Motivo<input name="reason" maxlength="300" required minlength="3"></label>
+    <div><button class="btn btn-danger-quiet" type="submit">Anular</button></div></form></details>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Acceso desde fuera{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Ajustes</h1></div>
+{% include "ajustes/_tabs.html" %}
+<section class="card">
+  <h2>Usar GastroMed Pro fuera del consultorio</h2>
+  <p>Sus datos siguen <b>solo en esta PC</b>. Para entrar desde el celular o desde otra computadora cuando no está en el Wi-Fi del
+    consultorio se usa una <b>red privada</b>: sus aparatos se conectan entre ellos de forma cifrada, como si estuvieran en el mismo
+    Wi-Fi. El programa <b>no se publica en internet</b> y nadie fuera de su red privada puede verlo.</p>
+  <p class="muted small">Se recomienda <b>NetBird</b>: su plan gratuito permite hasta 5 usuarios y 100 equipos, y sus condiciones no lo
+    limitan a uso personal (Tailscale y ZeroTier sí: su plan gratis es solo para uso no comercial). La conexión va cifrada de un aparato al
+    otro; NetBird solo ayuda a que se encuentren. Condiciones revisadas el 8-dic-2026: si cambian, el programa sigue funcionando en el Wi-Fi.</p>
+</section>
+
+<section class="card">
+  <h2>Estado en esta PC</h2>
+  {% if remote %}
+    <p class="flash flash-ok">✓ Red privada detectada. Desde sus aparatos conectados a NetBird abra:</p>
+    {% for ip in remote %}<p class="big mono"><b>https://{{ ip }}:{{ port }}</b></p>{% endfor %}
+  {% else %}
+    <p class="flash flash-warn">Todavía no se detecta la red privada en esta PC. Siga los pasos de abajo; después cierre y vuelva a abrir
+      GastroMed Pro para que la dirección aparezca aquí y en la ventana negra.</p>
+  {% endif %}
+  {% if lan %}<p class="muted small">En el Wi-Fi del consultorio: {% for ip in lan %}<span class="mono">https://{{ ip }}:{{ port }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  {% if here_remote %}<p class="small">Usted está viendo esta página <b>desde fuera</b> ({{ here }}): la red privada funciona.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Pasos (una sola vez)</h2>
+  <ol class="steps">
+    <li><b>Cree su cuenta gratis</b> en <span class="mono">netbird.io</span> (botón «Get started») entrando con su cuenta de Gmail.</li>
+    <li><b>En esta PC del consultorio:</b> descargue «NetBird para Windows», instálelo y, cuando lo pida, inicie sesión con la misma cuenta.
+      El ícono de NetBird queda junto al reloj: déjelo <b>conectado</b> («Connect»).</li>
+    <li><b>En su celular:</b> instale la app <b>NetBird</b> (Play Store o App Store), inicie sesión con la misma cuenta y toque «Connect».</li>
+    <li><b>Cierre y vuelva a abrir GastroMed Pro</b> en esta PC. La ventana negra mostrará «Desde fuera: https://100.…:8443».</li>
+    <li>En el celular (con NetBird conectado y con datos móviles o cualquier Wi-Fi) abra esa dirección. La primera vez dirá «La conexión no
+      es privada»: toque «Configuración avanzada» → «Continuar» (el certificado lo creó su PC).</li>
+    <li>Si no abre: en esta PC, cuando Windows pregunte por el firewall, permita GastroMed Pro también en redes «públicas», o pruebe primero
+      desde el Wi-Fi del consultorio.</li>
+  </ol>
+  <p class="muted small">Para otra computadora (por ejemplo, en un hospital) hay que instalar NetBird en ella y entrar con su cuenta. Si es
+    una computadora ajena o compartida, mejor use su celular o su laptop.</p>
+</section>
+
+<section class="card">
+  <h2>Recomendaciones de seguridad</h2>
+  <ul>
+    <li><b>Esta PC debe quedar encendida</b>: mientras GastroMed Pro está abierto, el programa evita que Windows la suspenda (la pantalla sí se
+      apaga). Configure también que se encienda sola al volver la luz si su PC lo permite.</li>
+    <li><b>Active la verificación en dos pasos</b> para todos los usuarios (menú de su nombre → «Verificación en dos pasos»).
+      {% if no_mfa %}<span class="tag tag-warn">Sin activar: {{ no_mfa|map(attribute='full_name')|join(', ') }}</span>{% else %}<span class="tag tag-ok">Todos la tienen</span>{% endif %}</li>
+    <li>Solo agregue a su red NetBird aparatos suyos o de su personal. Si pierde el celular, quítelo en netbird.io → «Peers».</li>
+    <li>La configuración inicial y la activación del programa solo se pueden hacer desde esta misma PC.</li>
+  </ul>
+</section>
+{% endblock %}

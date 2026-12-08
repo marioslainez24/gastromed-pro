@@ -61,9 +61,23 @@
 </section>
 
 <section class="card" id="plantillas">
-  <h2>Plantillas de nota <span class="count">{{ tpls|selectattr('active')|list|length }}</span></h2>
-  <p class="muted small">Una plantilla llena de una vez varios campos de la nota (solo los que estén vacíos). Para crear una: escriba una nota como
-    le gusta y, abajo de la nota, use <b>«Guardar como plantilla»</b>. Aquí puede renombrarlas, corregirlas o desactivarlas.</p>
+  <div class="row-between"><h2>Tipos de consulta (plantillas de nota) <span class="count">{{ tpls|selectattr('active')|list|length }}</span></h2>
+    <form method="post" action="{{ url_for('texts.template_examples') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-sm btn-quiet" type="submit">Agregar ejemplos (reflujo, cirrosis, postendoscopia)</button></form></div>
+  <p class="muted small">Cada tipo de consulta es una plantilla: al crear una nota nueva usted elige el tipo (por ejemplo «Control de cirrosis») y
+    la nota sale con lo que siempre pregunta (solo en los campos vacíos). Se crean aquí abajo, o escribiendo una nota como le gusta y usando
+    <b>«Guardar como plantilla»</b>. Los ejemplos traen espacios «____» para completar: revíselos y adáptelos.</p>
+  <details class="phrase-item">
+    <summary><b>＋ Nuevo tipo de consulta</b></summary>
+    <form method="post" action="{{ url_for('texts.template_new') }}" class="stack mt">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="field">Nombre<input name="name" maxlength="80" required placeholder="Ej.: Control de enfermedad inflamatoria intestinal"></label>
+      {% for k in ('motivo', 'hea', 'revision_sistemas', 'exploracion_general', 'exploracion_abdominal', 'impresion', 'plan') %}
+      <label class="field">{{ text_labels[k] }} <span class="muted small">· opcional</span><textarea name="f-{{ k }}" rows="3"></textarea></label>
+      {% endfor %}
+      <div><button class="btn btn-primary btn-sm" type="submit">Crear tipo de consulta</button></div>
+    </form>
+  </details>
   {% for t in tpls %}
   <details class="phrase-item {% if not t.active %}is-off{% endif %}">
     <summary><b>{{ t.name }}</b> <span class="tag">{{ {'soap':'SOAP','narrativa':'Narrativa','ambas':'Ambas'}[t.template] }}</span>

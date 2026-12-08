@@ -114,10 +114,10 @@ def manage():
 # ------------------------------------------------------------------------------------------------ entregar al paciente
 def _pdf(p, h):
     from .pdf import sheet_pdf
-    from .views_extras import load_assets
+    from .views_extras import current_letterhead_id, load_assets
     s = clinic_settings()
     body = f"Paciente: {p['first_names']} {p['last_names']}\nFecha: {fmt_birth(local_today().isoformat())}\n\n{h['body']}"
-    return sheet_pdf(h["title"], body, s, s["paper_size"], load_assets(g.user["org_id"]))
+    return sheet_pdf(h["title"], body, s, s["paper_size"], load_assets(g.user["org_id"], current_letterhead_id()))
 
 
 @bp.route("/pacientes/<patient_id>/hojas-educativas", methods=["POST"])
