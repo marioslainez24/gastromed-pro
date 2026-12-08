@@ -391,7 +391,32 @@ REPORT_STYLES = {"clasico": "Clásico (verde, con recuadro de color)", "formal":
                  "moderno": "Moderno (franja de color arriba)"}
 
 
-def _report_styles(style):
+# Paletas de color del informe (v0.31, pedido del Dr. Lainez 8-dic-2026). «accent»: líneas y franja; «title»: títulos de sección;
+# «light»/«soft»: fondo del recuadro del paciente (clásico / moderno); «grid»: líneas de la tabla de hallazgos; «sub»: texto claro en la franja.
+REPORT_PALETTES = {
+    "verde": {"name": "Verde azulado (el de siempre)", "accent": "#0f6e66", "title": "#0f6e66", "light": "#eef4f3", "soft": "#f2f7f6",
+              "grid": "#c9d4d3", "sub": "#d7ece9"},
+    "verde_naranja": {"name": "Verde azulado con títulos naranja", "accent": "#0f6e66", "title": "#c0561a", "light": "#eef4f3",
+                      "soft": "#f2f7f6", "grid": "#c9d4d3", "sub": "#d7ece9"},
+    "azul": {"name": "Azul marino", "accent": "#1d4e89", "title": "#1d4e89", "light": "#edf2f9", "soft": "#f1f5fb",
+             "grid": "#c7d3e3", "sub": "#d6e2f2"},
+    "vino": {"name": "Vino", "accent": "#7a1f3d", "title": "#7a1f3d", "light": "#f8eff2", "soft": "#faf3f5",
+             "grid": "#e3cbd3", "sub": "#f2dbe3"},
+    "morado": {"name": "Morado", "accent": "#4b3b8f", "title": "#4b3b8f", "light": "#f1eff9", "soft": "#f5f3fb",
+               "grid": "#d3cdea", "sub": "#e0dbf3"},
+    "grafito": {"name": "Gris grafito", "accent": "#374151", "title": "#374151", "light": "#f1f2f4", "soft": "#f5f6f7",
+                "grid": "#d1d5db", "sub": "#e5e7eb"},
+}
+_BW = {"accent": "#000000", "title": "#000000", "light": "#ffffff", "soft": "#ffffff", "grid": "#8a8a8a", "sub": "#ffffff"}
+
+
+def _palette(name):
+    raw = REPORT_PALETTES.get(name) or REPORT_PALETTES["verde"]
+    return {k: colors.HexColor(v) for k, v in raw.items() if k != "name"}
+
+
+def _report_styles(style, palette="verde"):
+    P = _palette(palette)
     if style == "formal":
         b = dict(fontName="Times-Roman", fontSize=12.5, leading=18.5, textColor=colors.black)
         return {"doctor": ParagraphStyle("f-doc", **{**b, "fontName": "Times-Bold", "fontSize": 18, "leading": 22, "alignment": 1}),
@@ -399,16 +424,17 @@ def _report_styles(style):
                 "subr": ParagraphStyle("f-subr", **{**b, "fontSize": 11, "leading": 14, "alignment": 2}),
                 "title": ParagraphStyle("f-title", **{**b, "fontName": "Times-Bold", "fontSize": 13, "leading": 16}),
                 "body": ParagraphStyle("f-body", **b), "small": ParagraphStyle("f-small", **{**b, "fontSize": 10.5, "leading": 13}),
-                "head": ParagraphStyle("f-head", **{**b, "fontName": "Times-Bold", "fontSize": 14, "leading": 18, "alignment": 1})}
+                "head": ParagraphStyle("f-head", **{**b, "fontName": "Times-Bold", "fontSize": 14, "leading": 18, "alignment": 1}),
+                "_pal": {k: colors.HexColor(v) for k, v in _BW.items()}}     # el Formal sigue en blanco y negro
     if style == "moderno":
         white = colors.white
         return {**ST, "doctor": ParagraphStyle("m-doc", **{**_base, "fontName": "Helvetica-Bold", "fontSize": 18, "leading": 22, "textColor": white}),
-                "sub": ParagraphStyle("m-sub", **{**_base, "fontSize": 10.5, "leading": 13.5, "textColor": colors.HexColor("#d7ece9")}),
+                "sub": ParagraphStyle("m-sub", **{**_base, "fontSize": 10.5, "leading": 13.5, "textColor": P["sub"]}),
                 "sigsub": ST["sub"],
-                "title": ParagraphStyle("m-title", **{**_base, "fontName": "Helvetica-Bold", "fontSize": 13, "leading": 16, "textColor": ACCENT}),
-                "head": ParagraphStyle("m-head", **{**_base, "fontName": "Helvetica-Bold", "fontSize": 15, "leading": 19, "textColor": ACCENT}),
-                "subr": ParagraphStyle("m-subr", **{**_base, "fontSize": 11, "leading": 14, "textColor": MUTED, "alignment": 2})}
-    return ST
+                "title": ParagraphStyle("m-title", **{**_base, "fontName": "Helvetica-Bold", "fontSize": 13, "leading": 16, "textColor": P["title"]}),
+                "head": ParagraphStyle("m-head", **{**_base, "fontName": "Helvetica-Bold", "fontSize": 15, "leading": 19, "textColor": P["accent"]}),
+                "subr": ParagraphStyle("m-subr", **{**_base, "fontSize": 11, "leading": 14, "textColor": MUTED, "alignment": 2}), "_pal": P}
+    return {**ST, "title": ParagraphStyle("c-title", parent=ST["title"], textColor=P["title"]), "_pal": P}
 
 
 def _logos_only(assets, width):
@@ -436,12 +462,12 @@ def _report_header(style, X, name, sub, title, date_txt, assets, width):
             band = Table([[Paragraph(_e(title), ParagraphStyle("m-doc14", parent=X["doctor"], fontSize=14, leading=17)),
                            Paragraph(date_txt.replace("<br/>", " · "), X["sub"])]],
                          colWidths=[width * 0.68, width * 0.32])
-            band.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), ACCENT), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            band.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), X["_pal"]["accent"]), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                       ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
                                       ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
             return top + [band]
         head = Table([[Paragraph(_e(title), X["title"]), Paragraph(date_txt, X["subr"])]], colWidths=[width * 0.6, width * 0.4])
-        head.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.2, ACCENT), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        head.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.2, X["_pal"]["accent"]), ("VALIGN", (0, 0), (-1, -1), "TOP"),
                                   ("TOPPADDING", (0, 0), (-1, -1), 6), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
         return top + [head]
     if style == "formal":
@@ -476,7 +502,7 @@ def _report_header(style, X, name, sub, title, date_txt, assets, width):
             band = Table([[txt, logo]], colWidths=[width - 46 * mm, 46 * mm])
         else:
             band = Table([[txt]], colWidths=[width])
-        band.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), ACCENT), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        band.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), X["_pal"]["accent"]), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                   ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
                                   ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
                                   ("ALIGN", (-1, 0), (-1, 0), "RIGHT")]))
@@ -493,12 +519,12 @@ def _report_header(style, X, name, sub, title, date_txt, assets, width):
         story.append(Paragraph(_e(" · ".join(sub)), X["sub"]))
     story = _with_logo(story, assets, width, big=True)
     head = Table([[Paragraph(_e(title), X["title"]), Paragraph(date_txt, X["subr"])]], colWidths=[width * 0.6, width * 0.4])
-    head.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.2, ACCENT), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    head.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.2, X["_pal"]["accent"]), ("VALIGN", (0, 0), (-1, -1), "TOP"),
                               ("TOPPADDING", (0, 0), (-1, -1), 6), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
     return story + [Spacer(1, 2 * mm), head]
 
 
-def _patient_box_style(style):
+def _patient_box_style(style, P):
     pad = [("TOPPADDING", (0, 0), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5), ("LEFTPADDING", (0, 0), (-1, -1), 8),
            ("TOPPADDING", (0, 0), (-1, 0), 7), ("BOTTOMPADDING", (0, -1), (-1, -1), 7),
            ("VALIGN", (0, 0), (-1, -1), "TOP")]
@@ -506,9 +532,9 @@ def _patient_box_style(style):
         return pad + [("BOX", (0, 0), (-1, -1), 0.8, colors.black), ("INNERGRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#8a8a8a")),
                       ("TOPPADDING", (0, 0), (-1, -1), 4.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5)]
     if style == "moderno":
-        return pad + [("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f2f7f6")), ("LINEBEFORE", (0, 0), (0, -1), 4, ACCENT),
+        return pad + [("BACKGROUND", (0, 0), (-1, -1), P["soft"]), ("LINEBEFORE", (0, 0), (0, -1), 4, P["accent"]),
                       ("LEFTPADDING", (0, 0), (0, -1), 11), ("TOPPADDING", (0, 1), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -2), 3.5)]
-    return pad + [("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#eef4f3"))]
+    return pad + [("BACKGROUND", (0, 0), (-1, -1), P["light"])]
 
 
 GAP_TITLE = 1.5 * mm      # v0.31: entre el título de una sección y su texto
@@ -524,16 +550,17 @@ def _report_heading(style, X, text, width):
         return t
     if style == "moderno":
         t = Table([[Paragraph(_e(text), X["title"])]], colWidths=[width])
-        t.setStyle(TableStyle([("LINEBEFORE", (0, 0), (0, 0), 3, ACCENT), ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        t.setStyle(TableStyle([("LINEBEFORE", (0, 0), (0, 0), 3, X["_pal"]["accent"]), ("LEFTPADDING", (0, 0), (-1, -1), 6),
                                ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
         return t
     return Paragraph(_e(text), X["title"])
 
 
-def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, endo=None, allergies=(), endo2=None, style="clasico") -> bytes:
+def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, endo=None, allergies=(), endo2=None, style="clasico",
+                  palette="verde") -> bytes:
     from reportlab.platypus import Image as RLImage
     style = style if style in REPORT_STYLES else "clasico"
-    X = _report_styles(style)
+    X = _report_styles(style, palette)
     buf = io.BytesIO()
     pagesize = LETTER if size == "carta" else A4
     title = D.KINDS[pr["kind"]]
@@ -585,7 +612,7 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
     if alg:
         rows.append([Paragraph(f"<b>Alergias:</b> {_e(alg)}", X["body"]), ""])
     pt = Table(rows, colWidths=[width * 0.55, width * 0.45])
-    pt.setStyle(TableStyle(_patient_box_style(style) + spans + ([("SPAN", (0, len(rows) - 1), (1, len(rows) - 1))] if alg else [])))
+    pt.setStyle(TableStyle(_patient_box_style(style, X["_pal"]) + spans + ([("SPAN", (0, len(rows) - 1), (1, len(rows) - 1))] if alg else [])))
     story += [Spacer(1, 5 * mm), pt, Spacer(1, 7 * mm)]
 
     def H(t):
@@ -666,8 +693,8 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
                          Paragraph(_e(" · ".join(x for x in [f.get("type"), f.get("desc")] if x)), X["body"]),
                          Paragraph(_e(" · ".join(cl)), X["small"]), Paragraph(str(f.get("jar") or ""), X["small"])])
         t = Table(rows, colWidths=[width * 0.2, width * 0.45, width * 0.27, width * 0.08], repeatRows=1)
-        t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#c9d4d3")), ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                               ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef4f3")),
+        t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, X["_pal"]["grid"]), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                               ("BACKGROUND", (0, 0), (-1, 0), X["_pal"]["light"]),
                                ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
         story += [t, Spacer(1, GAP_SECTION)]
     if d.get("marks"):

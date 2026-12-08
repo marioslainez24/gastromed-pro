@@ -454,8 +454,9 @@ def backups_drive():
 
 
 # ------------------------------------------------------------------------------------------------ estilo del informe (v0.22.0)
-def sample_report_pdf(style, s, assets, size):
+def sample_report_pdf(style, s, assets, size, palette=None):
     """Informe de EJEMPLO con datos ficticios para ver cómo queda cada estilo (no usa ningún paciente real)."""
+    palette = palette or s["report_palette"]
     from . import endoscopy_defs as D
     from .pdf import procedure_pdf
     pr = {"id": "0" * 32, "kind": "eda", "status": "finalizado", "performed_on": local_today().isoformat(), "indication_category": "diagnostica",
@@ -469,27 +470,28 @@ def sample_report_pdf(style, s, assets, size):
          "narrative": {"esofago": "Mucosa de aspecto normal (texto de ejemplo).", "estomago": "Eritema leve en antro (texto de ejemplo).",
                        "duodeno": "Sin alteraciones (texto de ejemplo)."},
          "conclusion": "Gastropatía eritematosa leve de antro (ejemplo).", "recommendations": "Texto de ejemplo.", "complications": []}
-    return procedure_pdf(pr, d, p, s, size, [], None, [], D, assets, allergies=(), style=style)
+    return procedure_pdf(pr, d, p, s, size, [], None, [], D, assets, allergies=(), style=style, palette=palette)
 
 
 @bp.route("/estilo-informe", methods=["GET", "POST"])
 @require("ajustes.editar")
 def report_style():
-    from .pdf import REPORT_STYLES
+    from .pdf import REPORT_PALETTES, REPORT_STYLES
     db = get_db()
     org = g.user["org_id"]
+    cur, cur_pal = db.execute("SELECT report_style, report_palette FROM clinic_settings WHERE org_id = ?", (org,)).fetchone()
     if request.method == "POST":
-        st = request.form.get("report_style")
-        if st not in REPORT_STYLES:
+        st = request.form.get("report_style") or cur
+        pal = request.form.get("report_palette") or cur_pal
+        if st not in REPORT_STYLES or pal not in REPORT_PALETTES:
             abort(400)
         with write_tx(db):
-            db.execute("UPDATE clinic_settings SET report_style = ?, updated_at = ?, updated_by = ?, version = version + 1 WHERE org_id = ?",
-                       (st, utcnow(), g.user["id"], org))
-            audit("estilo_informe_cambiado", "ajustes", org, {"estilo": st}, db=db)
-        flash(f"Estilo del informe: {REPORT_STYLES[st]}.", "ok")
+            db.execute("UPDATE clinic_settings SET report_style = ?, report_palette = ?, updated_at = ?, updated_by = ?, version = version + 1"
+                       " WHERE org_id = ?", (st, pal, utcnow(), g.user["id"], org))
+            audit("estilo_informe_cambiado", "ajustes", org, {"estilo": st, "paleta": pal}, db=db)
+        flash(f"Estilo del informe: {REPORT_STYLES[st].split(' (')[0]} · colores: {REPORT_PALETTES[pal]['name']}.", "ok")
         return redirect(url_for("settings.report_style"))
-    cur = db.execute("SELECT report_style FROM clinic_settings WHERE org_id = ?", (org,)).fetchone()[0]
-    return render_template("ajustes/estilo_informe.html", STYLES=REPORT_STYLES, current=cur)
+    return render_template("ajustes/estilo_informe.html", STYLES=REPORT_STYLES, current=cur, PALETTES=REPORT_PALETTES, current_pal=cur_pal)
 
 
 @bp.route("/estilo-informe/ejemplo")
@@ -498,11 +500,13 @@ def report_style_sample():
     from flask import make_response
     from .pdf import REPORT_STYLES
     from .views_extras import load_assets
+    from .pdf import REPORT_PALETTES
     st = request.args.get("estilo")
-    if st not in REPORT_STYLES:
-        abort(400)
     s = get_db().execute("SELECT * FROM clinic_settings WHERE org_id = ?", (g.user["org_id"],)).fetchone()
-    resp = make_response(sample_report_pdf(st, s, load_assets(g.user["org_id"]), s["paper_size"]))
+    pal = request.args.get("colores") or s["report_palette"]
+    if st not in REPORT_STYLES or pal not in REPORT_PALETTES:
+        abort(400)
+    resp = make_response(sample_report_pdf(st, s, load_assets(g.user["org_id"]), s["paper_size"], pal))
     resp.headers["Content-Type"] = "application/pdf"
     resp.headers["Content-Disposition"] = f'inline; filename="ejemplo-estilo-{st}.pdf"'
     return resp

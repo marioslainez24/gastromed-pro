@@ -28,3 +28,31 @@ def test_firma_no_salta_a_otra_pagina_y_mas_espacio(env):
         # la última página trae contenido del informe además de la firma (antes la firma quedaba sola en una página aparte)
         assert "Nombre, firma y sello" in last and ("Seguimiento" in last or "SEGUIMIENTO" in last), (style, len(pages))
         assert len(pages) <= 2, (style, len(pages))
+
+
+def test_paletas_de_color_del_informe(env):
+    from app.pdf import REPORT_PALETTES
+    med = login(env["app"], "propietario")
+    tok = csrf(med)
+    db, org = env["db"], env["org"]["org_id"]
+    assert db.execute("SELECT report_palette FROM clinic_settings WHERE org_id = ?", (org,)).fetchone()[0] == "verde"
+    page = med.get("/ajustes/estilo-informe").get_data(as_text=True)
+    for v in REPORT_PALETTES.values():
+        assert v["name"] in page
+    assert med.post("/ajustes/estilo-informe", data={"csrf_token": tok, "report_style": "clasico", "report_palette": "rosa"}).status_code == 400
+    r = med.post("/ajustes/estilo-informe", data={"csrf_token": tok, "report_style": "moderno", "report_palette": "azul"})
+    assert r.status_code == 302
+    assert tuple(db.execute("SELECT report_style, report_palette FROM clinic_settings WHERE org_id = ?", (org,)).fetchone()) == ("moderno", "azul")
+    # el PDF real cambia de color: el azul marino aparece y el verde de siempre no
+    proc = new_proc(med, create_patient(med), tok, "eda")
+    med.post(f"/procedimientos/{proc}/guardar", data=full_form(tok, version(env, proc)))
+    def colores(pdf_bytes):
+        return b"".join(pg.get_contents().get_data() for pg in PdfReader(io.BytesIO(pdf_bytes)).pages)
+    azul = colores(med.get(f"/procedimientos/{proc}/pdf").data)
+    assert b".113725 .305882 .537255" in azul          # #1d4e89
+    assert b".058824 .431373 .4" not in azul           # #0f6e66 (verde)
+    for k in REPORT_PALETTES:
+        for st in ("clasico", "formal", "moderno"):
+            r = med.get(f"/ajustes/estilo-informe/ejemplo?estilo={st}&colores={k}")
+            assert r.status_code == 200 and r.data[:4] == b"%PDF"
+    assert med.get("/ajustes/estilo-informe/ejemplo?estilo=clasico&colores=rosa").status_code == 400

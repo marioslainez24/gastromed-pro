@@ -18,6 +18,24 @@
     </label>
   {% endfor %}
   </div>
-  <div><button class="btn btn-primary" type="submit">Guardar estilo</button></div>
+  <h2>Colores del informe</h2>
+  <p class="muted small">Se aplican a los estilos Clásico y Moderno (el Formal es siempre en blanco y negro). «Ver ejemplo» abre el informe
+    de muestra con esos colores y el estilo que esté marcado arriba ya guardado.</p>
+  <div class="style-cards">
+  {% for k, v in PALETTES.items() %}
+    <label class="card style-card {% if k == current_pal %}is-current{% endif %}">
+      <span class="row-between"><span><input type="radio" name="report_palette" value="{{ k }}" {% if k == current_pal %}checked{% endif %}> <b>{{ v.name }}</b></span>
+        {% if k == current_pal %}<span class="tag tag-ok">En uso</span>{% endif %}</span>
+      <svg class="pal-swatch" viewBox="0 0 120 36" width="180" height="54" aria-hidden="true">
+        <rect x="0" y="0" width="120" height="8" fill="{{ v.accent }}"/>
+        <rect x="0" y="12" width="120" height="14" rx="2" fill="{{ v.light }}"/>
+        <rect x="4" y="16" width="34" height="6" rx="1" fill="#5b6b77"/>
+        <rect x="0" y="29" width="60" height="7" rx="1" fill="{{ v.title }}"/>
+      </svg>
+      <a class="btn btn-sm" href="{{ url_for('settings.report_style_sample', estilo=current, colores=k) }}" target="_blank" rel="noopener">👁 Ver ejemplo</a>
+    </label>
+  {% endfor %}
+  </div>
+  <div><button class="btn btn-primary" type="submit">Guardar estilo y colores</button></div>
 </form>
 {% endblock %}

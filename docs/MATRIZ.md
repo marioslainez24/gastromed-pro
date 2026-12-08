@@ -181,3 +181,4 @@ Actualizada: 1 de noviembre de 2026 · versión 0.21.0 (publicada) · ver tambi�
 | Elegir cuántas copias de respaldo se guardan (7, 15, 30 o 60) | ✅ probado (pruebas); publicado en v0.30.0 |
 | Informe de endoscopia: con logos, solo los logos arriba (sin nombre del médico); «Endoscopista» (solo el 1) debajo de «Atención» | ✅ probado (pruebas + PDF en 3 estilos); publicado en v0.30.0 |
 | Informes con más espacio (interlineado, recuadro del paciente, secciones, firma) y sin saltos de página innecesarios | ✅ probado (pruebas + PDF en 3 estilos); en v0.31.0, sin publicar |
+| Paletas de colores del informe de endoscopia (6, elegibles en Ajustes, con ejemplo) | ✅ probado (pruebas + PDF); en v0.31.0, sin publicar |
