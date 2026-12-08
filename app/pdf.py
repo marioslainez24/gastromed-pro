@@ -16,7 +16,7 @@ INK = colors.HexColor("#1d2b36")
 MUTED = colors.HexColor("#5b6b77")
 ACCENT = colors.HexColor("#0f6e66")
 
-_base = dict(fontName="Helvetica", fontSize=12, leading=16, textColor=INK)   # v0.22: letra 12 a pedido del Dr. Lainez (antes 10)
+_base = dict(fontName="Helvetica", fontSize=12, leading=18, textColor=INK)   # v0.31: más espacio entre líneas (pedido 8-dic-2026)   # v0.22: letra 12 a pedido del Dr. Lainez (antes 10)
 ST = {
     "doctor": ParagraphStyle("doctor", **{**_base, "fontName": "Helvetica-Bold", "fontSize": 17, "leading": 21}),
     "sub": ParagraphStyle("sub", **{**_base, "fontSize": 11, "leading": 14, "textColor": MUTED}),
@@ -393,7 +393,7 @@ REPORT_STYLES = {"clasico": "Clásico (verde, con recuadro de color)", "formal":
 
 def _report_styles(style):
     if style == "formal":
-        b = dict(fontName="Times-Roman", fontSize=12.5, leading=16, textColor=colors.black)
+        b = dict(fontName="Times-Roman", fontSize=12.5, leading=18.5, textColor=colors.black)
         return {"doctor": ParagraphStyle("f-doc", **{**b, "fontName": "Times-Bold", "fontSize": 18, "leading": 22, "alignment": 1}),
                 "sub": ParagraphStyle("f-sub", **{**b, "fontSize": 11, "leading": 14, "alignment": 1}),
                 "subr": ParagraphStyle("f-subr", **{**b, "fontSize": 11, "leading": 14, "alignment": 2}),
@@ -426,7 +426,7 @@ def _logos_only(assets, width):
 def _report_header(style, X, name, sub, title, date_txt, assets, width):
     """Encabezado del informe según el estilo elegido en Ajustes. Si hay logos, solo los logos (sin nombre ni datos)."""
     if _logos(assets):
-        top = _logos_only(assets, width) + [Spacer(1, 2 * mm)]
+        top = _logos_only(assets, width) + [Spacer(1, 4 * mm)]
         if style == "formal":
             t = Table([[Paragraph(_e(title), X["head"])]], colWidths=[width])
             t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.5, colors.black), ("LINEBELOW", (0, 0), (-1, 0), 0.6, colors.black),
@@ -499,15 +499,20 @@ def _report_header(style, X, name, sub, title, date_txt, assets, width):
 
 
 def _patient_box_style(style):
-    pad = [("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5), ("LEFTPADDING", (0, 0), (-1, -1), 6),
+    pad = [("TOPPADDING", (0, 0), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5), ("LEFTPADDING", (0, 0), (-1, -1), 8),
+           ("TOPPADDING", (0, 0), (-1, 0), 7), ("BOTTOMPADDING", (0, -1), (-1, -1), 7),
            ("VALIGN", (0, 0), (-1, -1), "TOP")]
     if style == "formal":
         return pad + [("BOX", (0, 0), (-1, -1), 0.8, colors.black), ("INNERGRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#8a8a8a")),
-                      ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]
+                      ("TOPPADDING", (0, 0), (-1, -1), 4.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5)]
     if style == "moderno":
         return pad + [("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f2f7f6")), ("LINEBEFORE", (0, 0), (0, -1), 4, ACCENT),
-                      ("LEFTPADDING", (0, 0), (0, -1), 9), ("TOPPADDING", (0, 0), (-1, -1), 2.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5)]
+                      ("LEFTPADDING", (0, 0), (0, -1), 11), ("TOPPADDING", (0, 1), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -2), 3.5)]
     return pad + [("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#eef4f3"))]
+
+
+GAP_TITLE = 1.5 * mm      # v0.31: entre el título de una sección y su texto
+GAP_SECTION = 5 * mm      # v0.31: entre secciones del informe (antes 2 mm; «todo sale muy pegado»)
 
 
 def _report_heading(style, X, text, width):
@@ -515,12 +520,12 @@ def _report_heading(style, X, text, width):
     if style == "formal":
         t = Table([[Paragraph(_e(text.upper()), X["title"])]], colWidths=[width])
         t.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.5, colors.black), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                               ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
+                               ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
         return t
     if style == "moderno":
         t = Table([[Paragraph(_e(text), X["title"])]], colWidths=[width])
         t.setStyle(TableStyle([("LINEBEFORE", (0, 0), (0, 0), 3, ACCENT), ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                               ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
+                               ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
         return t
     return Paragraph(_e(text), X["title"])
 
@@ -581,7 +586,7 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
         rows.append([Paragraph(f"<b>Alergias:</b> {_e(alg)}", X["body"]), ""])
     pt = Table(rows, colWidths=[width * 0.55, width * 0.45])
     pt.setStyle(TableStyle(_patient_box_style(style) + spans + ([("SPAN", (0, len(rows) - 1), (1, len(rows) - 1))] if alg else [])))
-    story += [Spacer(1, 2 * mm), pt, Spacer(1, 3 * mm)]
+    story += [Spacer(1, 5 * mm), pt, Spacer(1, 7 * mm)]
 
     def H(t):
         return _report_heading(style, X, t, width)
@@ -589,8 +594,8 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
     def sec(t, body):
         if body:
             # el título nunca queda solo al final de una página
-            story.append(KeepTogether([H(t), Paragraph(_e(body).replace("\n", "<br/>"), X["body"])]))
-            story.append(Spacer(1, 2 * mm))
+            story.append(KeepTogether([H(t), Spacer(1, GAP_TITLE), Paragraph(_e(body).replace("\n", "<br/>"), X["body"])]))
+            story.append(Spacer(1, GAP_SECTION))
 
     sec("Indicación", (D.INDICATION_SHORT.get(pr["indication_category"] or "", "") + ". " if pr["indication_category"] else "") + (d.get("indication") or ""))
     pre = []
@@ -618,8 +623,9 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
     staff_prefixes = ("Endoscopista", "Asistentes:")
     lines = [f"<b>{_e(x)}</b>" if x.startswith(staff_prefixes) else _e(x) for x in pre + eq]
     story.append(H("Evaluación previa, preparación y sedación"))
+    story.append(Spacer(1, GAP_TITLE))
     story.append(Paragraph("<br/>".join(l.replace("\n", "<br/>") for l in lines), X["body"]))
-    story.append(Spacer(1, 2 * mm))
+    story.append(Spacer(1, GAP_SECTION))
     ext = dict(D.EXTENT[pr["kind"]]).get(pr["extent"] or "", "")
     tech = [f"{D.EXTENT_LABEL}: {ext[0].lower() + ext[1:] if ext[:1].isupper() and not ext.startswith(('Íleon',)) else ext}" if ext else None,
             ("Estudio completo" if pr["complete"] == 1 else ("Estudio incompleto" + (f": {d['incomplete_reason']}" if d.get("incomplete_reason") else "")))
@@ -632,16 +638,17 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
     nar = d.get("narrative") or {}
     if any(nar.values()) or d.get("zline"):
         story.append(H("Descripción de hallazgos"))
+        story.append(Spacer(1, GAP_TITLE))
         for key, lab in D.NARRATIVE[pr["kind"]]:
             txt = nar.get(key) or ""
             if key == "ueg" and d.get("zline"):
                 txt = (D.zline_text(d) + " " + txt).strip()
             if txt:
                 story.append(Paragraph(f"<b>{_e(lab)}:</b> " + _e(txt).replace("\n", "<br/>"), X["body"]))
-                story.append(Spacer(1, 1.2 * mm))
-        story.append(Spacer(1, 1 * mm))
+                story.append(Spacer(1, 2.5 * mm))
+        story.append(Spacer(1, GAP_SECTION - 2.5 * mm))
     if d.get("findings"):
-        story.append(H("Hallazgos detallados" if any(nar.values()) else "Hallazgos"))
+        story += [H("Hallazgos detallados" if any(nar.values()) else "Hallazgos"), Spacer(1, GAP_TITLE)]
         rows = [[Paragraph("<b>Segmento</b>", X["small"]), Paragraph("<b>Hallazgo</b>", X["small"]), Paragraph("<b>Clasificación / tamaño</b>", X["small"]),
                  Paragraph("<b>Frasco</b>", X["small"])]]
         for f in d["findings"]:
@@ -660,8 +667,9 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
                          Paragraph(_e(" · ".join(cl)), X["small"]), Paragraph(str(f.get("jar") or ""), X["small"])])
         t = Table(rows, colWidths=[width * 0.2, width * 0.45, width * 0.27, width * 0.08], repeatRows=1)
         t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#c9d4d3")), ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                               ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef4f3"))]))
-        story += [t, Spacer(1, 2 * mm)]
+                               ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef4f3")),
+                               ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+        story += [t, Spacer(1, GAP_SECTION)]
     if d.get("marks"):
         from . import anatomy as A
         dr = A.drawing(pr["kind"], d["marks"], width * 0.5)
@@ -671,7 +679,7 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
                                 + (f" · frasco {m['jar']}" if m.get("jar") else ""), X["small"]) for i, m in enumerate(d["marks"], 1)]
             t = Table([[dr, legend]], colWidths=[dr.width + 4 * mm, width - dr.width - 4 * mm])
             t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
-            story += [KeepTogether([H("Esquema anatómico"), t]), Spacer(1, 2 * mm)]
+            story += [KeepTogether([H("Esquema anatómico"), Spacer(1, GAP_TITLE), t]), Spacer(1, GAP_SECTION)]
     if d.get("jars"):
         sec("Muestras enviadas a patología", "\n".join(f"Frasco {j['jar']}: {j['site']}" + (f" — {j['desc']}" if j.get("desc") else "")
                                                       + (f" ({j['pieces']} fragmentos)" if j.get("pieces") else "") for j in d["jars"]))
@@ -687,7 +695,7 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
     sec("Seguimiento", "\n".join(x for x in [d.get("follow_up") or "", f"Control / vigilancia indicada para: {fmt_birth(pr['surveillance_due'])}"
                                               if pr["surveillance_due"] else ""] if x))
     if images:
-        story.append(H("Imágenes"))
+        story += [H("Imágenes"), Spacer(1, GAP_TITLE)]
         cells, row = [], []
         cw = (width - 4 * mm) / 3
         for im, raw in images:
@@ -706,8 +714,9 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
         if row:
             cells.append(row + [""] * (3 - len(row)))
         t = Table(cells, colWidths=[cw] * 3)
-        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 1 * mm)]))
-        story += [t, Spacer(1, 2 * mm)]
+        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 1 * mm),
+                               ("BOTTOMPADDING", (0, 0), (-1, -1), 3 * mm)]))
+        story += [t, Spacer(1, GAP_SECTION)]
     for a in addenda:
         sec(f"Adenda · {a['full_name']} · {a['created_at'][:10]}", a["text"])
     signed = pr["status"] == "finalizado"
@@ -730,9 +739,11 @@ def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, end
     # la firma nunca queda sola en una página: va junto con la última sección del informe
     tail = []
     if len(story) >= 2 and isinstance(story[-1], Spacer):
-        tail = story[-2:]
+        tail = story[-2:-1]
         del story[-2:]
-    story.append(KeepTogether(tail + [Spacer(1, 3 * mm), outer]))
+        if isinstance(tail[0], KeepTogether):     # sin bloques anidados: ReportLab los pasaba a otra página aunque cupieran
+            tail = list(tail[0]._content)
+    story.append(KeepTogether(tail + [Spacer(1, 10 * mm), outer]))
 
     def on_page(canvas, dd):
         canvas.saveState()

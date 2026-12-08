@@ -20,6 +20,16 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
+## Etapa 31 · 8-dic-2026 · Informes con más espacio (v0.31.0 · en `desarrollo`, espera su «ya»)
+
+- Pedido del Dr. Lainez: «todo sale muy pegado». Más espacio entre líneas en todos los documentos (interlineado 16 → 18 pt con letra 12),
+  más margen dentro del recuadro del paciente, 5 mm entre secciones del informe (antes 2 mm), espacio entre cada título y su texto,
+  entre los segmentos de la descripción (esófago, estómago…), en la tabla de hallazgos y 10 mm antes de la firma (para firmar con comodidad).
+- Corregido un error de saltos de página: la firma (con la última sección) se iba a una página aparte aunque cupiera, porque estaba
+  dentro de un bloque «mantener junto» anidado. Ahora se desanida. El informe de muestra pasó de 3 a 2 páginas aun con más espacio.
+- Pruebas: 255 pasan (`tests/test_v031.py`); PDF revisado en los 3 estilos. La prueba del ejecutable local no se pudo correr (el
+  contenedor se renovó y la llave de licencia ya no está en la sesión); la corre GitHub al publicar.
+
 ## Etapa 30 · 7-nov-2026 · Informe: solo logos arriba y endoscopista bajo «Atención» (v0.30.0 · PUBLICADA 7-nov-2026 como v0.30.0-35)
 
 - Pedido del Dr. Lainez: el nombre del médico arriba «está de más». Si hay logos cargados, el encabezado del informe de endoscopia lleva
