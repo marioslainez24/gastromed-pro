@@ -78,3 +78,19 @@ def test_clinicas_con_sus_logos_y_menu_en_el_informe(env):
     # ejemplo de estilo con los logos de la clínica
     r = med.get(f"/ajustes/estilo-informe/ejemplo?estilo=clasico&membrete={lh}")
     assert r.status_code == 200 and any(_is(c, (0, 0, 200)) for c in _colors(r.data))
+
+
+def test_al_menos_15_paletas_legibles():
+    from app.pdf import REPORT_PALETTES
+
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+    assert len(REPORT_PALETTES) >= 15
+    assert len({v["name"] for v in REPORT_PALETTES.values()}) == len(REPORT_PALETTES)
+    for k, v in REPORT_PALETTES.items():
+        assert 1.05 / (lum(v["title"]) + 0.05) >= 4.5, k        # títulos legibles sobre blanco
+        assert 1.05 / (lum(v["accent"]) + 0.05) >= 4.5, k       # texto blanco legible sobre la franja
+        assert (lum(v["sub"]) + 0.05) / (lum(v["accent"]) + 0.05) >= 4.5, k

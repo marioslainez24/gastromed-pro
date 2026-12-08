@@ -407,6 +407,33 @@ REPORT_PALETTES = {
     "grafito": {"name": "Gris grafito", "accent": "#374151", "title": "#374151", "light": "#f1f2f4", "soft": "#f5f6f7",
                 "grid": "#d1d5db", "sub": "#e5e7eb"},
 }
+# v0.32 (pedido 8-dic-2026: «unas 15 mínimo»): más combinaciones. Solo se indican el color principal y el de los títulos; los fondos
+# claros se calculan mezclando el principal con blanco (_mix). Todos los títulos tienen contraste ≥ 4.5:1 sobre blanco (ver pruebas).
+_MORE = [
+    ("azul_naranja", "Azul marino con títulos naranja", "#1d4e89", "#b4501a"),
+    ("azul_dorado", "Azul marino y dorado", "#1d4e89", "#8a6200"),
+    ("azul_cielo", "Azul cielo", "#0b6a9c", "#0b6a9c"),
+    ("turquesa", "Turquesa", "#00737d", "#00737d"),
+    ("verde_bosque", "Verde bosque", "#2e6b30", "#2e6b30"),
+    ("verde_oliva", "Verde oliva", "#4f5f1c", "#4f5f1c"),
+    ("terracota", "Terracota", "#a0462b", "#a0462b"),
+    ("rojo_coral", "Rojo coral", "#b23a3a", "#b23a3a"),
+    ("cafe", "Café", "#6b4423", "#6b4423"),
+    ("fucsia", "Fucsia", "#a3245c", "#a3245c"),
+    ("negro_dorado", "Negro y dorado", "#1f2328", "#8a6200"),
+    ("grafito_turquesa", "Gris grafito con títulos turquesa", "#374151", "#00737d"),
+]
+
+
+def _mix(hex_color, white_share):
+    """Mezcla un color con blanco (0 = el color, 1 = blanco), para los fondos claros de cada paleta."""
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(c + (255 - c) * white_share):02x}" for c in (r, g, b))
+
+
+for _k, _n, _a, _t in _MORE:
+    REPORT_PALETTES[_k] = {"name": _n, "accent": _a, "title": _t, "light": _mix(_a, .93), "soft": _mix(_a, .95),
+                           "grid": _mix(_a, .75), "sub": _mix(_a, .88)}
 _BW = {"accent": "#000000", "title": "#000000", "light": "#ffffff", "soft": "#ffffff", "grid": "#8a8a8a", "sub": "#ffffff"}
 
 

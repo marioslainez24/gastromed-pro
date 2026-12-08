@@ -20,7 +20,7 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
-## Etapa 32 · 8-dic-2026 · Varias clínicas, cada una con sus logos (v0.32.0 · en `desarrollo`, espera su «ya»)
+## Etapa 32 · 8-dic-2026 · Varias clínicas, cada una con sus logos, y 18 paletas (v0.32.0 · en `desarrollo`, espera su «ya»)
 
 - Pedido del Dr. Lainez: «si voy a clínicas diferentes tendré que cambiar el logo». Eligió un **menú en cada informe** (no un usuario
   por clínica).
@@ -32,7 +32,10 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
   Recetas, órdenes y documentos siguen con los logos de «Mi clínica».
 - Migración 0025: `letterheads` (nombre, colocación, activa) y `letterhead_assets` (logos cifrados). `procedures.data.letterhead`.
   `load_assets(org, letterhead)`.
-- Pruebas: 257 pasan (`tests/test_v032.py`: colores de los logos en el PDF según la clínica, id ajeno rechazado, desactivar, ejemplo);
+- **18 paletas de colores** (pedido el mismo día: «unas 15 mínimo»): a las 6 de la v0.31 se suman Azul marino con títulos naranja, Azul
+  marino y dorado, Azul cielo, Turquesa, Verde bosque, Verde oliva, Terracota, Rojo coral, Café, Fucsia, Negro y dorado, Gris grafito con
+  títulos turquesa (`pdf._MORE`; fondos claros calculados con `_mix`). Prueba de contraste: títulos ≥ 4.5:1 sobre blanco y texto de la franja ≥ 4.5:1.
+- Pruebas: 258 pasan (`tests/test_v032.py`: colores de los logos en el PDF según la clínica, id ajeno rechazado, desactivar, ejemplo, paletas);
   navegador sin errores (capturas en la conversación).
 
 ## Etapa 31 · 8-dic-2026 · Informes con más espacio y paletas de colores (v0.31.0 · PUBLICADA 8-dic-2026 como v0.31.0-36)
