@@ -20,7 +20,7 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
-## Etapa 33 · 8-dic-2026 · Logos por clínica en todo, acceso desde fuera, tipos de consulta y FibroScan (v0.33.0 · en `desarrollo`, espera su «ya»)
+## Etapa 33 · 8-dic-2026 · Logos por clínica en todo, acceso desde fuera, tipos de consulta y FibroScan (v0.33.0 · PUBLICADA 8-dic-2026 como v0.33.0-37)
 
 - **Clínica actual (logos en recetas y documentos):** botón «📍 <clínica>» en la barra de arriba (solo si hay clínicas agregadas): «¿Dónde
   está trabajando ahora?». Se guarda por usuario (`users.current_letterhead`). Recetas, órdenes, documentos clínicos y hojas de FibroScan
@@ -47,7 +47,7 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - Pruebas: 264 pasan (`tests/test_v033.py`: 30+ casos de referencia en cada punto de corte, flujo completo, inmutabilidad, logos por
   clínica, tipos de consulta, acceso desde fuera y certificado). Navegador sin errores. La prueba del ejecutable la corre GitHub al publicar.
 
-## Etapa 32 · 8-dic-2026 · Varias clínicas, cada una con sus logos, y 18 paletas (v0.32.0 · en `desarrollo`, espera su «ya»)
+## Etapa 32 · 8-dic-2026 · Varias clínicas, cada una con sus logos, y 18 paletas (v0.32.0 · PUBLICADA 8-dic-2026 dentro de v0.33.0-37)
 
 - Pedido del Dr. Lainez: «si voy a clínicas diferentes tendré que cambiar el logo». Eligió un **menú en cada informe** (no un usuario
   por clínica).
