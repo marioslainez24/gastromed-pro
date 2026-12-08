@@ -20,7 +20,7 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
-## Etapa 31 · 8-dic-2026 · Informes con más espacio y paletas de colores (v0.31.0 · en `desarrollo`, espera su «ya»)
+## Etapa 31 · 8-dic-2026 · Informes con más espacio y paletas de colores (v0.31.0 · PUBLICADA 8-dic-2026 como v0.31.0-36)
 
 - Pedido del Dr. Lainez: «todo sale muy pegado». Más espacio entre líneas en todos los documentos (interlineado 16 → 18 pt con letra 12),
   más margen dentro del recuadro del paciente, 5 mm entre secciones del informe (antes 2 mm), espacio entre cada título y su texto,
