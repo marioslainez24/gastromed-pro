@@ -61,6 +61,15 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ pr.version }}">
 
   <fieldset class="card"><legend>Tipo de atención y lugar</legend>
+    {% if letterheads %}
+    <div class="grid2">
+      <label class="field"><span>Clínica (logos del informe)</span><select name="letterhead">
+        <option value="">Mi clínica (principal)</option>
+        {% for x in letterheads %}<option value="{{ x.id }}" {% if d.letterhead == x.id %}selected{% endif %}>{{ x.name }}{% if not x.active %} (desactivada){% endif %}</option>{% endfor %}
+      </select></label>
+      <p class="small muted">El informe saldrá con los logos de la clínica elegida. Se configuran en Ajustes → Clínica y documentos → Logos.</p>
+    </div>
+    {% elif d.letterhead %}<input type="hidden" name="letterhead" value="{{ d.letterhead }}">{% endif %}
     <div class="grid4" data-care>
       <label class="field">Atención<select name="care_setting" data-care-select>{% for k, v in D.CARE_SETTINGS.items() %}<option value="{{ k }}" {% if (d.care_setting or 'externa') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
       {% set svc_other = d.ward and d.ward not in D.SERVICES %}
@@ -323,6 +332,7 @@
 {% else %}
   {# ---------------- Vista de solo lectura ---------------- #}
   <section class="card note-read">
+    {% if letterhead_name %}<p class="small muted">Logos del informe: <b>{{ letterhead_name }}</b></p>{% endif %}
     {% if d.care_setting or d.facility %}<h2>Atención</h2><p>{{ D.care_text(d) }}{% if d.ward %} · Servicio: {{ d.ward }}{% endif %}{% if d.facility %}{{ ' · ' if d.care_setting }}{{ d.facility }}{% endif %}{% if d.facility_record %} · Exp. hospital {{ d.facility_record }}{% endif %}</p>{% endif %}
     <h2>Indicación</h2><p>{{ D.INDICATION_SHORT.get(pr.indication_category, '') }}{% if d.indication %} · {{ d.indication }}{% endif %}</p>
     <h2>Evaluación previa y sedación</h2>

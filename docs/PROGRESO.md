@@ -20,6 +20,21 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
+## Etapa 32 · 8-dic-2026 · Varias clínicas, cada una con sus logos (v0.32.0 · en `desarrollo`, espera su «ya»)
+
+- Pedido del Dr. Lainez: «si voy a clínicas diferentes tendré que cambiar el logo». Eligió un **menú en cada informe** (no un usuario
+  por clínica).
+- Ajustes → Clínica y documentos → Logos: barra «Logos de: Mi clínica (principal) · <clínicas> · ＋ Agregar clínica u hospital». Cada
+  clínica tiene sus 3 logos y su propia colocación (lugar, tamaño, ▲▼◀▶) con «Guardar y ver el informe»; cambiar nombre, desactivar y
+  volver a activar (no se borran: los informes que la usan la conservan). La firma es siempre la del médico (principal).
+- Informe de endoscopia → «Tipo de atención y lugar» → **«Clínica (logos del informe)»** (solo aparece si hay clínicas agregadas).
+  El PDF (y el envío por correo) usa los logos de la clínica elegida; un informe nuevo propone la clínica del último informe del médico.
+  Recetas, órdenes y documentos siguen con los logos de «Mi clínica».
+- Migración 0025: `letterheads` (nombre, colocación, activa) y `letterhead_assets` (logos cifrados). `procedures.data.letterhead`.
+  `load_assets(org, letterhead)`.
+- Pruebas: 257 pasan (`tests/test_v032.py`: colores de los logos en el PDF según la clínica, id ajeno rechazado, desactivar, ejemplo);
+  navegador sin errores (capturas en la conversación).
+
 ## Etapa 31 · 8-dic-2026 · Informes con más espacio y paletas de colores (v0.31.0 · PUBLICADA 8-dic-2026 como v0.31.0-36)
 
 - Pedido del Dr. Lainez: «todo sale muy pegado». Más espacio entre líneas en todos los documentos (interlineado 16 → 18 pt con letra 12),

@@ -182,3 +182,4 @@ Actualizada: 1 de noviembre de 2026 · versión 0.21.0 (publicada) · ver tambi�
 | Informe de endoscopia: con logos, solo los logos arriba (sin nombre del médico); «Endoscopista» (solo el 1) debajo de «Atención» | ✅ probado (pruebas + PDF en 3 estilos); publicado en v0.30.0 |
 | Informes con más espacio (interlineado, recuadro del paciente, secciones, firma) y sin saltos de página innecesarios | ✅ probado (pruebas + PDF en 3 estilos); publicado en v0.31.0 |
 | Paletas de colores del informe de endoscopia (6, elegibles en Ajustes, con ejemplo) | ✅ probado (pruebas + PDF); publicado en v0.31.0 |
+| Varias clínicas con sus propios logos; menú «Clínica (logos del informe)» en cada informe de endoscopia | ✅ probado (pruebas + navegador); en v0.32.0, sin publicar |

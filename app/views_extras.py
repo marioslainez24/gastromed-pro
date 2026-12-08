@@ -15,16 +15,34 @@ bp = Blueprint("extras", __name__)
 WEEKDAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 
 
-def load_assets(org_id) -> dict:
+def get_letterhead(org_id, lh_id):
+    """Clínica extra (v0.32) de esta organización, o None (= «Mi clínica», la principal)."""
+    if not lh_id:
+        return None
+    return get_db().execute("SELECT * FROM letterheads WHERE id = ? AND org_id = ?", (lh_id, org_id)).fetchone()
+
+
+def letterheads(org_id, include_inactive=False):
+    return get_db().execute("SELECT * FROM letterheads WHERE org_id = ?" + ("" if include_inactive else " AND active = 1") +
+                            " ORDER BY active DESC, name COLLATE NOCASE", (org_id,)).fetchall()
+
+
+def load_assets(org_id, letterhead=None) -> dict:
+    """Logos, firma y colocación para los PDF. Con `letterhead` (id de una clínica extra, v0.32): los logos y la colocación de esa
+    clínica; la firma es siempre la del médico (principal)."""
     f = current_app.config["GM_FERNET"]
     out = {}
-    for r in get_db().execute("SELECT kind, data_enc FROM clinic_assets WHERE org_id = ?", (org_id,)):
+    lh = get_letterhead(org_id, letterhead)
+    rows = get_db().execute("SELECT kind, data_enc FROM clinic_assets WHERE org_id = ?" + (" AND kind = 'firma'" if lh else ""), (org_id,)).fetchall()
+    if lh:
+        rows += get_db().execute("SELECT kind, data_enc FROM letterhead_assets WHERE letterhead_id = ?", (lh["id"],)).fetchall()
+    for r in rows:
         try:
             out[r["kind"]] = f.decrypt(r["data_enc"])
         except Exception:  # noqa: BLE001
             pass
     # v0.28.0: dónde va cada logo y su tamaño (si el médico lo eligió)
-    row = get_db().execute("SELECT logo_layout FROM clinic_settings WHERE org_id = ?", (org_id,)).fetchone()
+    row = lh if lh else get_db().execute("SELECT logo_layout FROM clinic_settings WHERE org_id = ?", (org_id,)).fetchone()
     try:
         lay = json.loads(row["logo_layout"]) if row and row["logo_layout"] else None
     except ValueError:
@@ -141,26 +159,85 @@ def assets_upload():
     if kind not in ASSET_KINDS:
         abort(400)
     db = get_db()
+    lh = _form_letterhead()
+    if lh and kind == "firma":
+        abort(400)                     # la firma es del médico, no de la clínica
+    back = _back_to(lh)
     if request.form.get("remove") == "1":
         with write_tx(db):
-            db.execute("DELETE FROM clinic_assets WHERE org_id = ? AND kind = ?", (g.user["org_id"], kind))
-            audit(f"{kind}_eliminado", "ajustes", g.user["org_id"], db=db)
+            if lh:
+                db.execute("DELETE FROM letterhead_assets WHERE letterhead_id = ? AND kind = ?", (lh["id"], kind))
+            else:
+                db.execute("DELETE FROM clinic_assets WHERE org_id = ? AND kind = ?", (g.user["org_id"], kind))
+            audit(f"{kind}_eliminado", "ajustes", g.user["org_id"], {"clinica": lh["name"] if lh else "principal"}, db=db)
         flash("Imagen quitada.", "ok")
-        return redirect(url_for("settings.clinic") + "#imagenes")
+        return redirect(back)
     up = request.files.get("imagen")
     data = up.read(2 * 1024 * 1024 + 1) if up else b""
     mime, _ext, err = validate_file(data)
     if err or mime not in ("image/png", "image/jpeg") or len(data) > 2 * 1024 * 1024:
         flash(err or "Use una imagen PNG o JPG de máximo 2 MB.", "error")
-        return redirect(url_for("settings.clinic") + "#imagenes")
+        return redirect(back)
+    enc = current_app.config["GM_FERNET"].encrypt(data)
     with write_tx(db):
-        db.execute("INSERT INTO clinic_assets(org_id, kind, mime, data_enc, updated_at, updated_by) VALUES (?,?,?,?,?,?)"
-                   " ON CONFLICT(org_id, kind) DO UPDATE SET mime = excluded.mime, data_enc = excluded.data_enc,"
-                   " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
-                   (g.user["org_id"], kind, mime, current_app.config["GM_FERNET"].encrypt(data), utcnow(), g.user["id"]))
-        audit(f"{kind}_cargado", "ajustes", g.user["org_id"], db=db)
-    flash("Imagen guardada. Aparecerá en el informe de endoscopia, recetas, órdenes y documentos.", "ok")
-    return redirect(url_for("settings.clinic") + "#imagenes")
+        if lh:
+            db.execute("INSERT INTO letterhead_assets(letterhead_id, kind, mime, data_enc, updated_at, updated_by) VALUES (?,?,?,?,?,?)"
+                       " ON CONFLICT(letterhead_id, kind) DO UPDATE SET mime = excluded.mime, data_enc = excluded.data_enc,"
+                       " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+                       (lh["id"], kind, mime, enc, utcnow(), g.user["id"]))
+        else:
+            db.execute("INSERT INTO clinic_assets(org_id, kind, mime, data_enc, updated_at, updated_by) VALUES (?,?,?,?,?,?)"
+                       " ON CONFLICT(org_id, kind) DO UPDATE SET mime = excluded.mime, data_enc = excluded.data_enc,"
+                       " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+                       (g.user["org_id"], kind, mime, enc, utcnow(), g.user["id"]))
+        audit(f"{kind}_cargado", "ajustes", g.user["org_id"], {"clinica": lh["name"] if lh else "principal"}, db=db)
+    flash(f"Imagen guardada para «{lh['name']}». Saldrá en los informes de endoscopia en los que elija esa clínica." if lh else
+          "Imagen guardada. Aparecerá en el informe de endoscopia, recetas, órdenes y documentos.", "ok")
+    return redirect(back)
+
+
+def _form_letterhead():
+    """Clínica extra indicada en el formulario o en la dirección (?membrete=…); 404 si no es de esta organización."""
+    lh_id = request.values.get("membrete") or None
+    if not lh_id:
+        return None
+    return get_letterhead(g.user["org_id"], lh_id) or abort(404)
+
+
+def _back_to(lh):
+    return (url_for("settings.clinic", membrete=lh["id"]) if lh else url_for("settings.clinic")) + "#imagenes"
+
+
+@bp.route("/ajustes/clinicas", methods=["POST"])
+@require("ajustes.editar")
+def letterhead_save():
+    """Agregar, renombrar, desactivar o reactivar una clínica con sus propios logos (v0.32)."""
+    db = get_db()
+    action = request.form.get("action")
+    name = " ".join((request.form.get("name") or "").split())[:120]
+    if action == "crear":
+        if not name:
+            flash("Escriba el nombre de la clínica u hospital.", "error")
+            return redirect(url_for("settings.clinic") + "#imagenes")
+        lid = new_id()
+        with write_tx(db):
+            db.execute("INSERT INTO letterheads(id, org_id, name, created_at, created_by, updated_at) VALUES (?,?,?,?,?,?)",
+                       (lid, g.user["org_id"], name, utcnow(), g.user["id"], utcnow()))
+            audit("clinica_logos_creada", "ajustes", g.user["org_id"], {"clinica": name}, db=db)
+        flash(f"Clínica «{name}» agregada. Ahora cargue sus logos.", "ok")
+        return redirect(url_for("settings.clinic", membrete=lid) + "#imagenes")
+    lh = _form_letterhead() or abort(400)
+    with write_tx(db):
+        if action == "renombrar" and name:
+            db.execute("UPDATE letterheads SET name = ?, updated_at = ? WHERE id = ?", (name, utcnow(), lh["id"]))
+        elif action in ("desactivar", "activar"):
+            db.execute("UPDATE letterheads SET active = ?, updated_at = ? WHERE id = ?", (1 if action == "activar" else 0, utcnow(), lh["id"]))
+        else:
+            abort(400)
+        audit(f"clinica_logos_{action}", "ajustes", g.user["org_id"], {"clinica": lh["name"], "nombre_nuevo": name or None}, db=db)
+    flash({"renombrar": "Nombre guardado.", "desactivar": f"«{lh['name']}» ya no aparece en el menú de los informes nuevos "
+           "(los informes que ya la usan la conservan).", "activar": f"«{lh['name']}» vuelve a aparecer en el menú."}[action], "ok")
+    return redirect(url_for("settings.clinic", membrete=lh["id"]) + "#imagenes")
 
 
 @bp.route("/ajustes/logos-posicion", methods=["POST"])
@@ -169,6 +246,7 @@ def logos_layout():
     """Guarda dónde va cada logo (izquierda / centro / derecha) y el tamaño (v0.28.0)."""
     from .pdf import LOGO_OFFSET_MAX, LOGO_POSITIONS, LOGO_SIZES
     db = get_db()
+    lh = _form_letterhead()
     if request.form.get("action") == "automatico":
         value = None
     else:
@@ -186,14 +264,17 @@ def logos_layout():
                 lay[f"{k}_{ax}"] = max(-LOGO_OFFSET_MAX, min(LOGO_OFFSET_MAX, v))
         value = json.dumps(lay)
     with write_tx(db):
-        db.execute("UPDATE clinic_settings SET logo_layout = ?, updated_at = ?, updated_by = ?, version = version + 1 WHERE org_id = ?",
-                   (value, utcnow(), g.user["id"], g.user["org_id"]))
-        audit("logos_posicion", "ajustes", g.user["org_id"], {"posicion": value}, db=db)
+        if lh:
+            db.execute("UPDATE letterheads SET logo_layout = ?, updated_at = ? WHERE id = ?", (value, utcnow(), lh["id"]))
+        else:
+            db.execute("UPDATE clinic_settings SET logo_layout = ?, updated_at = ?, updated_by = ?, version = version + 1 WHERE org_id = ?",
+                       (value, utcnow(), g.user["id"], g.user["org_id"]))
+        audit("logos_posicion", "ajustes", g.user["org_id"], {"posicion": value, "clinica": lh["name"] if lh else "principal"}, db=db)
     if request.form.get("action") == "ver":
         st = db.execute("SELECT report_style FROM clinic_settings WHERE org_id = ?", (g.user["org_id"],)).fetchone()[0]
-        return redirect(url_for("settings.report_style_sample", estilo=st))
+        return redirect(url_for("settings.report_style_sample", estilo=st, membrete=lh["id"] if lh else None))
     flash("Colocación de los logos guardada." if value else "Logos en colocación automática.", "ok")
-    return redirect(url_for("settings.clinic") + "#imagenes")
+    return redirect(_back_to(lh))
 
 
 @bp.route("/ajustes/imagenes/<kind>")
@@ -201,8 +282,12 @@ def logos_layout():
 def assets_view(kind):
     if kind not in ASSET_KINDS:
         abort(404)
-    r = get_db().execute("SELECT mime FROM clinic_assets WHERE org_id = ? AND kind = ?", (g.user["org_id"], kind)).fetchone() or abort(404)
-    resp = make_response(load_assets(g.user["org_id"])[kind])
+    lh = _form_letterhead()
+    if lh:
+        r = get_db().execute("SELECT mime FROM letterhead_assets WHERE letterhead_id = ? AND kind = ?", (lh["id"], kind)).fetchone() or abort(404)
+    else:
+        r = get_db().execute("SELECT mime FROM clinic_assets WHERE org_id = ? AND kind = ?", (g.user["org_id"], kind)).fetchone() or abort(404)
+    resp = make_response(load_assets(g.user["org_id"], lh["id"] if lh else None)[kind])
     resp.headers["Content-Type"] = r["mime"]
     return resp
 

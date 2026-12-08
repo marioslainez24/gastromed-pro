@@ -65,9 +65,12 @@ def clinic():
             flash("Configuración guardada.", "ok")
             return redirect(url_for("settings.clinic"))
     tzs = sorted(t for t in available_timezones() if t.startswith("America/"))
-    from .views_extras import load_assets
+    from .views_extras import get_letterhead, letterheads, load_assets
     from .pdf import LOGO_POSITIONS, LOGO_SIZES
-    assets = load_assets(g.user["org_id"])
+    lh = get_letterhead(g.user["org_id"], request.args.get("membrete")) if request.args.get("membrete") else None
+    if request.args.get("membrete") and not lh:
+        abort(404)
+    assets = load_assets(g.user["org_id"], lh["id"] if lh else None)
     lay = assets.get("_layout") or {}
     layout = {"logo": lay.get("logo", "izquierda"), "logo2": lay.get("logo2", "derecha"), "logo3": lay.get("logo3", "centro"),
               "custom": bool(lay)}
@@ -77,7 +80,8 @@ def clinic():
         layout[f"{k}_dy"] = lay.get(f"{k}_dy", 0) or 0
     style = db.execute("SELECT report_style FROM clinic_settings WHERE org_id = ?", (g.user["org_id"],)).fetchone()[0]
     return render_template("ajustes/clinica.html", data=data, errors=errors, tzs=tzs, assets=assets, layout=layout,
-                           LOGO_POSITIONS=LOGO_POSITIONS, LOGO_SIZES=LOGO_SIZES, report_style=style), 422 if errors else 200
+                           LOGO_POSITIONS=LOGO_POSITIONS, LOGO_SIZES=LOGO_SIZES, report_style=style,
+                           lh=lh, lhs=letterheads(g.user["org_id"], include_inactive=True)), 422 if errors else 200
 
 
 @bp.route("/usuarios")
@@ -454,7 +458,7 @@ def backups_drive():
 
 
 # ------------------------------------------------------------------------------------------------ estilo del informe (v0.22.0)
-def sample_report_pdf(style, s, assets, size, palette=None):
+def sample_report_pdf(style, s, assets, size, palette=None):  # noqa: PLR0913
     """Informe de EJEMPLO con datos ficticios para ver cómo queda cada estilo (no usa ningún paciente real)."""
     palette = palette or s["report_palette"]
     from . import endoscopy_defs as D
@@ -501,12 +505,14 @@ def report_style_sample():
     from .pdf import REPORT_STYLES
     from .views_extras import load_assets
     from .pdf import REPORT_PALETTES
+    from .views_extras import get_letterhead
     st = request.args.get("estilo")
+    lh = get_letterhead(g.user["org_id"], request.args.get("membrete")) if request.args.get("membrete") else None
     s = get_db().execute("SELECT * FROM clinic_settings WHERE org_id = ?", (g.user["org_id"],)).fetchone()
     pal = request.args.get("colores") or s["report_palette"]
     if st not in REPORT_STYLES or pal not in REPORT_PALETTES:
         abort(400)
-    resp = make_response(sample_report_pdf(st, s, load_assets(g.user["org_id"]), s["paper_size"], pal))
+    resp = make_response(sample_report_pdf(st, s, load_assets(g.user["org_id"], lh["id"] if lh else None), s["paper_size"], pal))
     resp.headers["Content-Type"] = "application/pdf"
     resp.headers["Content-Disposition"] = f'inline; filename="ejemplo-estilo-{st}.pdf"'
     return resp

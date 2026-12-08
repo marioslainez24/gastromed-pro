@@ -600,3 +600,14 @@ ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { margin: .15r
 .keep-choice input[type=radio] { width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--accent); }
 .keep-choice.is-current { border-color: var(--accent); }
 .pal-swatch { border: 1px solid var(--line, #d0d7de); border-radius: 6px; background: #fff; }
+/* v0.32: clínicas con sus propios logos */
+.lh-bar { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .2rem 0 .8rem; }
+.lh-bar .chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.lh-bar .chip.is-off { opacity: .6; }
+.lh-add summary { list-style: none; cursor: pointer; }
+.lh-add summary::-webkit-details-marker { display: none; }
+.lh-add[open] summary { border-color: var(--accent); }
+.row-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .5rem; }
+.row-form input[name=name] { flex: 1 1 14rem; min-width: 0; }
+.callout { border-left: 4px solid var(--accent); background: var(--surface-2); padding: .6rem .8rem; border-radius: 6px; margin-bottom: .8rem; }
+.callout p { margin: 0; }

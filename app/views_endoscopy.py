@@ -47,6 +47,32 @@ def scopes():
     return get_db().execute("SELECT * FROM scopes WHERE org_id = ? AND active = 1 ORDER BY name", (g.user["org_id"],)).fetchall()
 
 
+def _letterheads_for(current):
+    from .views_extras import letterheads
+    rows = [r for r in letterheads(g.user["org_id"], include_inactive=True) if r["active"] or r["id"] == current]
+    return rows
+
+
+def _letterhead_name(lh_id):
+    from .views_extras import get_letterhead
+    lh = get_letterhead(g.user["org_id"], lh_id) if lh_id else None
+    return lh["name"] if lh else ""
+
+
+def _letterhead_choice(value):
+    from .views_extras import get_letterhead
+    lh = get_letterhead(g.user["org_id"], value) if value else None
+    return lh["id"] if lh else None
+
+
+def _last_letterhead(db):
+    """Clínica (logos) del último informe de este médico, para proponerla en el siguiente (v0.32). Si fue «Mi clínica», None."""
+    r = db.execute("SELECT json_extract(data, '$.letterhead') FROM procedures WHERE org_id = ? AND author_id = ?"
+                   " ORDER BY created_at DESC LIMIT 1", (g.user["org_id"], g.user["id"])).fetchone()
+    lh = db.execute("SELECT id FROM letterheads WHERE id = ? AND org_id = ? AND active = 1", (r[0], g.user["org_id"])).fetchone() if r and r[0] else None
+    return lh["id"] if lh else None
+
+
 # ------------------------------------------------------------------------------------------------ crear
 @bp.route("/pacientes/<patient_id>/procedimientos/nuevo", methods=["GET", "POST"])
 @require("clinico.editar")
@@ -66,7 +92,7 @@ def proc_new(patient_id):
             db.execute("INSERT INTO procedures(id, org_id, patient_id, appointment_id, kind, performed_on, patient_age_years, data, author_id,"
                        " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                        (pid, g.user["org_id"], p["id"], appt, kind, today, _age_years(p["birth_date"], today),
-                        json.dumps({"findings": [], "jars": [], "stents": []}), g.user["id"], utcnow(), utcnow()))
+                        json.dumps({"findings": [], "jars": [], "stents": [], "letterhead": _last_letterhead(db)}), g.user["id"], utcnow(), utcnow()))
             audit("procedimiento_creado", "procedimiento", pid, {"paciente": p["id"], "tipo": kind}, db=db)
         return redirect(url_for("endo.proc_view", proc_id=pid))
     return render_template("endo/nuevo.html", p=p, appt=appt, KINDS=D.KINDS)
@@ -147,6 +173,8 @@ def proc_view(proc_id):
     return (render_template("endo/procedimiento.html", pr=pr, p=p, d=data, D=D, editable=editable, prev=prev, A=A, can_void=can_void,
                            tpl=tpl, tpl_json=ET.as_json(tpl) if tpl else "{}",
                            staff_med=staff_med, staff_asi=staff_asi, asis=(asis + ["", "", ""])[:3], facilities=facilities,
+                           letterheads=_letterheads_for(data.get("letterhead")) if editable else [],
+                           letterhead_name=_letterhead_name(data.get("letterhead")),
                            endoscopist=data.get("endoscopist") or (staff_med[0] if staff_med else ""),
                            anat_svg=Markup(A.svg(pr["kind"], data.get("marks") or [], interactive=editable)),
                            prev_concl=[x for x in (json.loads(prev["data"]).get("conclusion") or "").splitlines() if x.strip()][:4] if prev else [],
@@ -227,6 +255,8 @@ def parse_form(kind, f):
                  (f.get("service") if f.get("service") in D.SERVICES else (_txt(f, "ward", 120) if "service" not in f else None))),
         "bed": _txt(f, "bed", 20) if f.get("care_setting") in ("sala", "emergencia") else None,
         "facility": _txt(f, "facility", 160), "facility_record": _txt(f, "facility_record", 40),
+        # v0.32: clínica cuyos logos salen en el informe (vacío = «Mi clínica», la principal)
+        "letterhead": _letterhead_choice(f.get("letterhead")),
         "assistants_list": [a for a in (_txt(f, f"assistant_{i}", 120) for i in (1, 2, 3)) if a],
         "start_time": _txt(f, "start_time", 5), "end_time": _txt(f, "end_time", 5),
         "incomplete_reason": _txt(f, "incomplete_reason", 300), "interventions": _txt(f, "interventions"), "materials": _txt(f, "materials"),
@@ -638,7 +668,7 @@ def proc_pdf(proc_id):
                          " ORDER BY a.created_at", (pr["id"],)).fetchall()
     from .views_extras import load_assets
     pdata = json.loads(pr["data"])
-    data = procedure_pdf(pr, pdata, p, s, size, imgs, scope, addenda, D, load_assets(g.user["org_id"]),
+    data = procedure_pdf(pr, pdata, p, s, size, imgs, scope, addenda, D, load_assets(g.user["org_id"], pdata.get("letterhead")),
                          endo=endoscopist_info(db, g.user["org_id"], pdata.get("endoscopist"), s),
                          endo2=endoscopist_info(db, g.user["org_id"], pdata.get("endoscopist_2"), s) if pdata.get("endoscopist_2") else None,
                          style=s["report_style"], palette=s["report_palette"],
