@@ -744,6 +744,23 @@
     }
   });
 
+  // ---- Fotos: marcar / quitar todas y contador (v0.34) -------------------------------------
+  var bulk = $("[data-img-bulk]");
+  if (bulk) {
+    var picks = $$("[data-img-pick]", bulk.parentNode), counter = $("[data-img-count]", bulk.parentNode);
+    function recount() {
+      var n = 0;
+      picks.forEach(function (c) { if (c.checked) n++; var card = c.closest("[data-img-card]"); if (card) card.classList.toggle("is-selected", c.checked); });
+      if (counter) counter.textContent = n + " de " + picks.length + " en el informe";
+    }
+    picks.forEach(function (c) { c.addEventListener("change", function () { recount(); dirty = true; }); });
+    $$("[data-img-all]", bulk.parentNode).forEach(function (b) {
+      b.addEventListener("click", function () { var on = b.getAttribute("data-img-all") === "1"; picks.forEach(function (c) { c.checked = on; }); recount(); dirty = true; });
+    });
+    bulk.addEventListener("submit", function () { dirty = false; });
+    recount();
+  }
+
   // ---- Esquema anatómico del informe (v0.19.0): clic en el dibujo = marca numerada --------
   var anat = $("[data-anat]");
   if (anat) {

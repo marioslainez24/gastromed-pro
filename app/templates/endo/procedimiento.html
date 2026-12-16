@@ -378,6 +378,17 @@
   </div>
   {% if editable %}<p class="small muted" data-img-status aria-live="polite">Puede elegir varias a la vez (JPG, PNG, BMP, TIFF o WebP). Se suben una por una y el informe se guarda antes.</p>{% endif %}
   {% if images %}
+  {% if editable %}
+  {# v0.34 (pedido 16-dic-2026): elegir de una vez qué fotos van al informe y guardar todas juntas #}
+  <form method="post" action="{{ url_for('endo.images_bulk', proc_id=pr.id) }}" id="img-bulk" data-img-bulk>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="img-toolbar">
+      <button type="button" class="btn btn-sm" data-img-all="1">☑ Marcar todas para el informe</button>
+      <button type="button" class="btn btn-sm btn-quiet" data-img-all="0">☐ Quitar todas</button>
+      <span class="small muted" data-img-count aria-live="polite">{{ images|selectattr('in_report')|list|length }} de {{ images|length }} en el informe</span>
+      <button class="btn btn-sm btn-primary" type="submit">💾 Guardar fotos</button>
+    </div>
+  {% endif %}
   <div class="img-grid">
   {% for im in images %}
     <figure class="img-card {% if im.in_report %}is-selected{% endif %}" data-img-card>
@@ -386,15 +397,13 @@
         <svg class="annot-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" data-annot-svg></svg>
       </div>
       {% if editable %}
-      <form method="post" action="{{ url_for('endo.image_update', proc_id=pr.id, img_id=im.id) }}" class="stack img-meta">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="annotations" value="{{ im.annotations }}" data-annot-input>
-        <select name="location" aria-label="Localización anatómica"><option value="">Localización…</option>{% for s in D.SEGMENTS[pr.kind] %}<option {% if im.location == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
-        <input name="caption" maxlength="200" value="{{ im.caption or '' }}" placeholder="Leyenda" aria-label="Leyenda">
-        <label class="check small"><input type="checkbox" name="in_report" value="1" {% if im.in_report %}checked{% endif %}> Incluir en el informe</label>
-        <p class="tiny muted">Clic sobre la imagen para agregar una marca numerada (máx. 12). El archivo original no se modifica.</p>
-        <div class="actions"><button class="btn btn-sm" type="submit">Guardar</button><button type="button" class="link-btn small" data-annot-clear>Quitar marcas</button></div>
-      </form>
+      <div class="stack img-meta">
+        <input type="hidden" name="ann-{{ im.id }}" value="{{ im.annotations }}" data-annot-input>
+        <label class="check img-pick"><input type="checkbox" name="rep-{{ im.id }}" value="1" {% if im.in_report %}checked{% endif %} data-img-pick> <b>En el informe</b></label>
+        <select name="loc-{{ im.id }}" aria-label="Localización anatómica"><option value="">Sitio (sale debajo de la foto)…</option>{% for s in D.SEGMENTS[pr.kind] %}<option {% if im.location == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+        <input name="cap-{{ im.id }}" maxlength="200" value="{{ im.caption or '' }}" placeholder="Leyenda (opcional)" aria-label="Leyenda">
+        <p class="tiny muted">Clic sobre la imagen para una marca numerada (máx. 12). <button type="button" class="link-btn tiny" data-annot-clear>Quitar marcas</button></p>
+      </div>
       {% else %}
       <figcaption class="small">{{ im.location or '' }}{% if im.caption %} · {{ im.caption }}{% endif %}{% if im.in_report %} · <b>en informe</b>{% endif %}</figcaption>
       <input type="hidden" value="{{ im.annotations }}" data-annot-input>
@@ -402,6 +411,11 @@
     </figure>
   {% endfor %}
   </div>
+  {% if editable %}
+    <div class="actions"><button class="btn btn-primary" type="submit">💾 Guardar fotos</button>
+      <span class="small muted">Guarda de una vez qué fotos van al informe, su sitio, leyenda y marcas. El archivo original no se modifica.</span></div>
+  </form>
+  {% endif %}
   {% else %}<p class="muted small">Sin imágenes.</p>{% endif %}
 </section>
 

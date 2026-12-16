@@ -608,6 +608,39 @@ def image_update(proc_id, img_id):
     return redirect(url_for("endo.proc_view", proc_id=pr["id"]) + "#imagenes")
 
 
+@bp.route("/procedimientos/<proc_id>/imagenes/guardar-todas", methods=["POST"])
+@require("clinico.editar")
+def images_bulk(proc_id):
+    """v0.34 (pedido 16-dic-2026): guardar de una sola vez qué fotos van al informe, su sitio, leyenda y marcas."""
+    pr = _get_proc(proc_id)
+    if pr["status"] != "borrador":
+        abort(409)
+    db = get_db()
+    imgs = db.execute("SELECT * FROM procedure_images WHERE procedure_id = ?", (pr["id"],)).fetchall()
+    f = request.form
+    changes, n_in = [], 0
+    for img in imgs:
+        if f"loc-{img['id']}" not in f and f"ann-{img['id']}" not in f:
+            continue                                       # foto que no venía en el formulario (p. ej. subida en otra pestaña)
+        try:
+            items = json.loads(f.get(f"ann-{img['id']}", img["annotations"]) or "[]")
+            clean = [{"x": min(max(float(a["x"]), 0), 1), "y": min(max(float(a["y"]), 0), 1), "text": str(a.get("text", ""))[:60]}
+                     for a in items[:12]]
+        except (ValueError, TypeError, KeyError):
+            abort(400)
+        loc = f.get(f"loc-{img['id']}") or None
+        if loc and loc not in D.SEGMENTS[pr["kind"]]:
+            loc = None
+        inrep = int(f.get(f"rep-{img['id']}") == "1")
+        n_in += inrep
+        changes.append((loc, (f.get(f"cap-{img['id']}") or "").strip()[:200] or None, inrep, json.dumps(clean, ensure_ascii=False), img["id"]))
+    with write_tx(db):
+        db.executemany("UPDATE procedure_images SET location = ?, caption = ?, in_report = ?, annotations = ? WHERE id = ?", changes)
+        audit("imagenes_guardadas", "procedimiento", pr["id"], {"imagenes": len(changes), "en_informe": n_in}, db=db)
+    flash(f"Fotos guardadas: {n_in} de {len(changes)} van en el informe.", "ok")
+    return redirect(url_for("endo.proc_view", proc_id=pr["id"]) + "#imagenes")
+
+
 @bp.route("/procedimientos/<proc_id>/captura")
 @require("clinico.editar")
 def capture(proc_id):

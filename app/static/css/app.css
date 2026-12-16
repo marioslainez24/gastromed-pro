@@ -626,3 +626,9 @@ ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { margin: .15r
 .fs-src { color: var(--muted); font-size: .8rem; }
 .fs-preview h3 { margin: .8rem 0 .2rem; font-size: 1rem; color: var(--accent); }
 .checks { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .2rem 0 .6rem; }
+/* v0.34: elegir fotos para el informe de una vez */
+.img-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .3rem 0 .8rem; position: sticky; top: 3.6rem;
+  background: var(--surface); padding: .4rem 0; z-index: 5; }
+.img-toolbar .btn-primary { margin-left: auto; }
+.img-pick { font-size: 1rem; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 8px; }
+.img-card.is-selected .img-pick { border-color: var(--accent); background: var(--surface-2); }

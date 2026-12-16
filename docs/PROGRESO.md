@@ -41,7 +41,13 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
     mayúsculas; «BIOPSIA: SÍ/NO · LUGAR · FRASCOS»; fotos 4 por fila con el sitio en cursiva debajo.
   - Ambos usan los logos (de la clínica elegida), la paleta de colores, el esquema anatómico y la tabla de hallazgos si existen, adendas,
     BORRADOR y dos firmas si hay Endoscopista 2. Sin folio ni alergias. La conclusión se numera sola (quita números o viñetas que ya traiga).
-- Pruebas: 266 pasan (`tests/test_v034.py`; se adaptaron 3 pruebas de v0.20/v0.22 que buscaban los menús). Navegador sin errores.
+- **Elegir las fotos de una vez** (pedido el mismo día: «subir las fotos y luego seleccionar todas las que queremos en el informe, de un
+  solo, no 1 por 1»): la sección Imágenes es ahora UN formulario (`endo.images_bulk`, POST `/procedimientos/<id>/imagenes/guardar-todas`)
+  con barra fija «☑ Marcar todas para el informe» / «☐ Quitar todas» / contador «N de M en el informe» / «💾 Guardar fotos», y en cada
+  foto la casilla grande «En el informe», el sitio (sale debajo de la foto) y la leyenda; las marcas numeradas siguen. Guarda todo en una
+  transacción con una auditoría. La ruta antigua por foto sigue existiendo.
+- Pruebas: 267 pasan (`tests/test_v034.py`; se adaptaron 3 pruebas de v0.20/v0.22 que buscaban los menús). Navegador: 6 fotos subidas,
+  «Marcar todas» y guardar, sin errores.
 
 ## Etapa 33 · 8-dic-2026 · Logos por clínica en todo, acceso desde fuera, tipos de consulta y FibroScan (v0.33.0 · PUBLICADA 8-dic-2026 como v0.33.0-37)
 

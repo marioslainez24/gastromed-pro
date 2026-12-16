@@ -190,3 +190,4 @@ Actualizada: 1 de noviembre de 2026 · versión 0.21.0 (publicada) · ver tambi�
 | FibroScan: hoja detallada interpretada según Baveno VII, EASL–EASD–EASO 2024, AASLD 2023, EASL 2021 | ✅ probado (casos de referencia + PDF + navegador); 🟡 revisión clínica del Dr. Lainez; publicado en v0.33.0 |
 | Endoscopistas y asistentes escritos a mano en el informe, con sugerencias | ✅ probado (pruebas + navegador); en v0.34.0, sin publicar |
 | Formatos del informe «Tabla» y «Por segmentos» (como sus ejemplos), con fotos en la misma hoja | ✅ probado (pruebas + PDF); en v0.34.0, sin publicar |
+| Elegir de una vez las fotos que van al informe (marcar/quitar todas, un solo «Guardar fotos») | ✅ probado (pruebas + navegador); en v0.34.0, sin publicar |

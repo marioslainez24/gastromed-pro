@@ -71,3 +71,38 @@ def test_formatos_tabla_y_por_segmentos(env):
         r = med.get(f"/ajustes/estilo-informe/ejemplo?estilo=clasico&formato={lay}")
         assert r.status_code == 200 and r.data[:4] == b"%PDF"
     assert med.post("/ajustes/estilo-informe", data={"csrf_token": tok, "report_layout": "otro"}).status_code == 400
+
+
+def test_elegir_todas_las_fotos_de_una_vez(env):
+    import io as _io
+    from PIL import Image
+    med = login(env["app"], "propietario")
+    tok = csrf(med)
+    db = env["db"]
+    pid = create_patient(med)
+    proc = new_proc(med, pid, tok, "eda")
+    for i in range(5):
+        b = _io.BytesIO(); Image.new("RGB", (320, 240), (40 * i, 90, 120)).save(b, "JPEG")
+        med.post(f"/procedimientos/{proc}/imagenes", data={"csrf_token": tok, "imagen": (_io.BytesIO(b.getvalue()), f"f{i}.jpg"),
+                                                          "confirm_patient": pid}, content_type="multipart/form-data")
+    ids = [r[0] for r in db.execute("SELECT id FROM procedure_images WHERE procedure_id = ? ORDER BY position", (proc,))]
+    assert len(ids) == 5
+    html = med.get(f"/procedimientos/{proc}").get_data(as_text=True)
+    assert "Marcar todas para el informe" in html and "Guardar fotos" in html and html.count("data-img-pick") == 5
+    form = {"csrf_token": tok}
+    for i, iid in enumerate(ids):
+        form[f"loc-{iid}"] = "Antro" if i % 2 else "Fondo gástrico"
+        form[f"cap-{iid}"] = f"Leyenda {i}"
+        form[f"ann-{iid}"] = "[]"
+        if i != 2:
+            form[f"rep-{iid}"] = "1"                                  # 4 de 5 al informe
+    form[f"loc-{ids[0]}"] = "No es un sitio"                          # sitio no válido: se descarta
+    r = med.post(f"/procedimientos/{proc}/imagenes/guardar-todas", data=form)
+    assert r.status_code == 302
+    rows = {r["id"]: r for r in db.execute("SELECT * FROM procedure_images WHERE procedure_id = ?", (proc,))}
+    assert sum(r["in_report"] for r in rows.values()) == 4 and rows[ids[2]]["in_report"] == 0
+    assert rows[ids[1]]["location"] == "Antro" and rows[ids[0]]["location"] is None and rows[ids[3]]["caption"] == "Leyenda 3"
+    # quitar todas de un solo
+    r = med.post(f"/procedimientos/{proc}/imagenes/guardar-todas", data={"csrf_token": tok, **{f"loc-{i}": "" for i in ids}})
+    assert db.execute("SELECT SUM(in_report) FROM procedure_images WHERE procedure_id = ?", (proc,)).fetchone()[0] == 0
+    assert med.post(f"/procedimientos/{proc}/imagenes/guardar-todas", data={"csrf_token": tok, f"loc-{ids[0]}": "", f"ann-{ids[0]}": "nada"}).status_code == 400
