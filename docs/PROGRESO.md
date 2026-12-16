@@ -20,7 +20,7 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
-## Etapa 34 · 16-dic-2026 · Endoscopistas y asistentes a mano; formatos «Tabla» y «Por segmentos» (v0.34.0 · en `desarrollo`, espera su «ya»)
+## Etapa 34 · 16-dic-2026 · Endoscopistas y asistentes a mano; formatos «Tabla» y «Por segmentos» (v0.34.0 · PUBLICADA 16-dic-2026 como v0.34.0-39)
 
 - Pedido del Dr. Lainez (con captura de «Equipo, personal y técnica»): poder escribir a mano los endoscopistas y los ayudantes.
 - Endoscopista 1 y 2 y Asistente 1 a 3 ya no son menús: son casillas de texto (máx. 120 letras) con **sugerencias** (`<datalist>`) de

@@ -188,7 +188,7 @@ Actualizada: 1 de noviembre de 2026 · versión 0.21.0 (publicada) · ver tambi�
 | Acceso desde fuera del consultorio con red privada gratuita (NetBird), guía en Ajustes, PC sin suspenderse | ✅ programado y probado en pruebas; 🟡 falta probar en su PC y celular reales; 🔌 NetBird (gratis) |
 | Tipos de consulta con su plantilla al crear la nota (ejemplos: reflujo, cirrosis, postendoscopia) | ✅ probado (pruebas + navegador); publicado en v0.33.0 |
 | FibroScan: hoja detallada interpretada según Baveno VII, EASL–EASD–EASO 2024, AASLD 2023, EASL 2021 | ✅ probado (casos de referencia + PDF + navegador); 🟡 revisión clínica del Dr. Lainez; publicado en v0.33.0 |
-| Endoscopistas y asistentes escritos a mano en el informe, con sugerencias | ✅ probado (pruebas + navegador); en v0.34.0, sin publicar |
-| Formatos del informe «Tabla» y «Por segmentos» (como sus ejemplos), con fotos en la misma hoja | ✅ probado (pruebas + PDF); en v0.34.0, sin publicar |
-| Elegir de una vez las fotos que van al informe (marcar/quitar todas, un solo «Guardar fotos») | ✅ probado (pruebas + navegador); en v0.34.0, sin publicar |
-| Dibujo del órgano (estómago, colon, vía biliar) junto a los hallazgos en el formato «Por segmentos» | ✅ probado (pruebas + PDF); en v0.34.0, sin publicar |
+| Endoscopistas y asistentes escritos a mano en el informe, con sugerencias | ✅ probado (pruebas + navegador); publicado en v0.34.0 |
+| Formatos del informe «Tabla» y «Por segmentos» (como sus ejemplos), con fotos en la misma hoja | ✅ probado (pruebas + PDF); publicado en v0.34.0 |
+| Elegir de una vez las fotos que van al informe (marcar/quitar todas, un solo «Guardar fotos») | ✅ probado (pruebas + navegador); publicado en v0.34.0 |
+| Dibujo del órgano (estómago, colon, vía biliar) junto a los hallazgos en el formato «Por segmentos» | ✅ probado (pruebas + PDF); publicado en v0.34.0 |
