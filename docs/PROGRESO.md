@@ -20,6 +20,16 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
+## Etapa 34 · 16-dic-2026 · Endoscopistas y asistentes escritos a mano (v0.34.0 · en `desarrollo`, espera su «ya»)
+
+- Pedido del Dr. Lainez (con captura de «Equipo, personal y técnica»): poder escribir a mano los endoscopistas y los ayudantes.
+- Endoscopista 1 y 2 y Asistente 1 a 3 ya no son menús: son casillas de texto (máx. 120 letras) con **sugerencias** (`<datalist>`) de
+  Ajustes → Personal de endoscopia y de los nombres usados en los últimos 300 informes (`_names_used_before`). El Endoscopista 1 sigue
+  propuesto (el primero de la lista de Ajustes). Lo escrito sale tal cual en el informe y en las firmas (sin firma escaneada si no es el
+  médico de Ajustes). Sin migración: se guarda igual que antes (`endoscopist`, `endoscopist_2`, `assistants_list`).
+- Nota de diseño: el `<datalist>` va DESPUÉS de las filas, porque `fieldset.card > legend + *` limpia el flotado del título.
+- Pruebas: 265 pasan (`tests/test_v034.py`; se adaptaron 3 pruebas de v0.20/v0.22 que buscaban los menús). Navegador sin errores.
+
 ## Etapa 33 · 8-dic-2026 · Logos por clínica en todo, acceso desde fuera, tipos de consulta y FibroScan (v0.33.0 · PUBLICADA 8-dic-2026 como v0.33.0-37)
 
 - **Clínica actual (logos en recetas y documentos):** botón «📍 <clínica>» en la barra de arriba (solo si hay clínicas agregadas): «¿Dónde

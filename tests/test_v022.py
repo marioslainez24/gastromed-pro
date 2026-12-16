@@ -223,7 +223,7 @@ def test_dos_endoscopistas_y_tres_asistentes(env):
     pid = create_patient(med)
     proc = new_proc(med, pid, tok, "eda")
     html = med.get(f"/procedimientos/{proc}").get_data(as_text=True)
-    assert "Endoscopista 1<select" in html and "Endoscopista 2<select" in html and "Asistente 3<select" in html
+    assert "Endoscopista 1<input" in html and "Endoscopista 2<input" in html and "Asistente 3<input" in html
     med.post(f"/procedimientos/{proc}/guardar", data=full_form(tok, version(env, proc), endoscopist=owner,
                                                                endoscopist_2="Dra. Segunda Ficticia", assistant_1="Enf. Uno Ficticia"))
     d = json.loads(db.execute("SELECT data FROM procedures WHERE id = ?", (proc,)).fetchone()[0])

@@ -47,6 +47,24 @@ def scopes():
     return get_db().execute("SELECT * FROM scopes WHERE org_id = ? AND active = 1 ORDER BY name", (g.user["org_id"],)).fetchall()
 
 
+def _names_used_before(db, limit=300):
+    """Endoscopistas y asistentes escritos en los últimos informes de esta clínica (sin repetir, el más reciente primero)."""
+    med, asi = {}, {}
+    for (raw,) in db.execute("SELECT data FROM procedures WHERE org_id = ? AND discarded_at IS NULL ORDER BY created_at DESC LIMIT ?",
+                             (g.user["org_id"], limit)):
+        try:
+            d = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        for n in (d.get("endoscopist"), d.get("endoscopist_2")):
+            if n:
+                med.setdefault(n.strip().lower(), n.strip())
+        for n in d.get("assistants_list") or []:
+            if n:
+                asi.setdefault(n.strip().lower(), n.strip())
+    return list(med.values())[:40], list(asi.values())[:40]
+
+
 def _letterheads_for(current):
     from .views_extras import letterheads
     rows = [r for r in letterheads(g.user["org_id"], include_inactive=True) if r["active"] or r["id"] == current]
@@ -161,6 +179,9 @@ def proc_view(proc_id):
     from .views_settings import endo_staff
     staff_med = [r["name"] for r in endo_staff(db, g.user["org_id"], "medico")]
     staff_asi = [r["name"] for r in endo_staff(db, g.user["org_id"], "asistente")]
+    used_med, used_asi = _names_used_before(db)          # v0.34: sugerir también los nombres escritos a mano en otros informes
+    staff_med += [n for n in used_med if n.lower() not in {x.lower() for x in staff_med}]
+    staff_asi += [n for n in used_asi if n.lower() not in {x.lower() for x in staff_asi}]
     facilities = [r[0] for r in db.execute(
         "SELECT json_extract(data, '$.facility') AS f FROM procedures WHERE org_id = ? AND discarded_at IS NULL"
         " AND COALESCE(json_extract(data, '$.facility'), '') <> '' GROUP BY f ORDER BY MAX(created_at) DESC LIMIT 20",

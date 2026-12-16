@@ -188,3 +188,4 @@ Actualizada: 1 de noviembre de 2026 · versión 0.21.0 (publicada) · ver tambi�
 | Acceso desde fuera del consultorio con red privada gratuita (NetBird), guía en Ajustes, PC sin suspenderse | ✅ programado y probado en pruebas; 🟡 falta probar en su PC y celular reales; 🔌 NetBird (gratis) |
 | Tipos de consulta con su plantilla al crear la nota (ejemplos: reflujo, cirrosis, postendoscopia) | ✅ probado (pruebas + navegador); publicado en v0.33.0 |
 | FibroScan: hoja detallada interpretada según Baveno VII, EASL–EASD–EASO 2024, AASLD 2023, EASL 2021 | ✅ probado (casos de referencia + PDF + navegador); 🟡 revisión clínica del Dr. Lainez; publicado en v0.33.0 |
+| Endoscopistas y asistentes escritos a mano en el informe, con sugerencias | ✅ probado (pruebas + navegador); en v0.34.0, sin publicar |

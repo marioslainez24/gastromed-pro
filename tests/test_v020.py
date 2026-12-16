@@ -24,7 +24,7 @@ def test_personal_de_endoscopia_y_menus_en_el_informe(env):
     pid = create_patient(med)
     proc = new_proc(med, pid, tok, "colonoscopia")
     html = med.get(f"/procedimientos/{proc}").get_data(as_text=True)
-    assert 'name="endoscopist"' in html and f'<option value="{owner}" selected>' in html               # dueño elegido por defecto
+    assert 'name="endoscopist"' in html and f'name="endoscopist" value="{owner}"' in html               # dueño elegido por defecto
     assert 'name="assistant_3"' in html and "Lic. Carla Ficticia" in html and 'name="assistants"' not in html
     med.post(f"/procedimientos/{proc}/guardar", data=full_form(tok, version(env, proc), endoscopist="Dra. Otra Ficticia",
                                                                assistant_1="Lic. Beto Ficticio", assistant_2="Lic. Ana Ficticia"))
@@ -37,12 +37,12 @@ def test_personal_de_endoscopia_y_menus_en_el_informe(env):
     sid = db.execute("SELECT id FROM endo_staff WHERE name = 'Lic. Beto Ficticio'").fetchone()[0]
     med.post("/ajustes/personal-endoscopia", data={"csrf_token": tok, "action": "desactivar", "id": sid})
     html = med.get(f"/procedimientos/{proc}").get_data(as_text=True)
-    assert '<option value="Lic. Beto Ficticio" selected>' in html
+    assert 'name="assistant_1" value="Lic. Beto Ficticio"' in html or 'name="assistant_2" value="Lic. Beto Ficticio"' in html
     # «↑ Primero» cambia el que aparece por defecto
     did = db.execute("SELECT id FROM endo_staff WHERE name = 'Dra. Otra Ficticia'").fetchone()[0]
     med.post("/ajustes/personal-endoscopia", data={"csrf_token": tok, "action": "subir", "id": did})
     nuevo = new_proc(med, pid, tok, "eda")
-    assert '<option value="Dra. Otra Ficticia" selected>' in med.get(f"/procedimientos/{nuevo}").get_data(as_text=True)
+    assert 'name="endoscopist" value="Dra. Otra Ficticia"' in med.get(f"/procedimientos/{nuevo}").get_data(as_text=True)
     # solo quien administra ajustes
     assert login(env["app"], "recepcion").get("/ajustes/personal-endoscopia").status_code == 403
 
@@ -58,4 +58,4 @@ def test_informe_anterior_con_asistentes_escritos_a_mano_se_conserva(env):
     db.execute("UPDATE procedures SET data = ? WHERE id = ?", (json.dumps(d), proc))
     db.commit()
     html = med.get(f"/procedimientos/{proc}").get_data(as_text=True)
-    assert '<option value="Enfermera Pérez (texto de una versión anterior)" selected>' in html
+    assert 'name="assistant_1" value="Enfermera Pérez (texto de una versión anterior)"' in html

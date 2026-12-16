@@ -127,21 +127,24 @@
   </fieldset>
 
   <fieldset class="card"><legend>Equipo, personal y técnica</legend>
+    {# v0.34 (pedido 16-dic-2026): se escriben a mano; la lista solo sugiere nombres guardados en Ajustes o usados antes #}
     <div class="grid4">
       {% for nm, cur in (('endoscopist', endoscopist), ('endoscopist_2', d.endoscopist_2 or '')) %}
-      <label class="field">Endoscopista {{ loop.index }}<select name="{{ nm }}"><option value="">—</option>
-        {% for n in staff_med %}<option value="{{ n }}" {% if n == cur %}selected{% endif %}>{{ n }}</option>{% endfor %}
-        {% if cur and cur not in staff_med %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}</select></label>
+      <label class="field">Endoscopista {{ loop.index }}<input name="{{ nm }}" value="{{ cur }}" list="dl-endoscopistas" maxlength="120"
+        autocomplete="off" placeholder="Escriba el nombre{{ ' (opcional)' if loop.index == 2 }}"></label>
       {% endfor %}
     </div>
     <div class="grid4">
-      {% for i in range(3) %}{% set cur = asis[i] %}
-      <label class="field">Asistente {{ i + 1 }}<select name="assistant_{{ i + 1 }}"><option value="">—</option>
-        {% for n in staff_asi %}<option value="{{ n }}" {% if n == cur %}selected{% endif %}>{{ n }}</option>{% endfor %}
-        {% if cur and cur not in staff_asi %}<option value="{{ cur }}" selected>{{ cur }}</option>{% endif %}</select></label>
+      {% for i in range(3) %}
+      <label class="field">Asistente {{ i + 1 }}<input name="assistant_{{ i + 1 }}" value="{{ asis[i] }}" list="dl-asistentes" maxlength="120"
+        autocomplete="off" placeholder="Escriba el nombre (opcional)"></label>
       {% endfor %}
     </div>
-    <p class="muted small">Endoscopistas y asistentes se agregan en {% if can('ajustes.editar') %}<a href="{{ url_for('settings.endo_staff_page') }}">Ajustes → Personal de endoscopia</a>{% else %}Ajustes → Personal de endoscopia{% endif %}.</p>
+    <p class="muted small">Escriba el nombre como quiere que salga en el informe. Al escribir aparecen sugerencias con los nombres guardados en
+      {% if can('ajustes.editar') %}<a href="{{ url_for('settings.endo_staff_page') }}">Ajustes → Personal de endoscopia</a>{% else %}Ajustes → Personal de endoscopia{% endif %}
+      y los que ya usó en otros informes.</p>
+    <datalist id="dl-endoscopistas">{% for n in staff_med %}<option value="{{ n }}">{% endfor %}</datalist>
+    <datalist id="dl-asistentes">{% for n in staff_asi %}<option value="{{ n }}">{% endfor %}</datalist>
     <div class="grid4">
       <label class="field">Endoscopio (equipo)<select name="scope_id"><option value="">—</option>{% for s in scopes %}<option value="{{ s.id }}" {% if pr.scope_id == s.id %}selected{% endif %}>{{ s.name }}{% if s.serial %} · {{ s.serial }}{% endif %}</option>{% endfor %}</select></label>
       <label class="field">{{ D.EXTENT_LABEL }}{{ sel('extent', D.EXTENT[pr.kind], pr.extent) }}</label>
