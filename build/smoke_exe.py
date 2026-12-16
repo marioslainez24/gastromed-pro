@@ -126,9 +126,10 @@ def main(exe):
                                                                                               "X-Requested-With": "fetch"})
         assert op.open(req, timeout=60).status == 200, "BMP de la torre no se convirtió"
         html = get(f"/procedimientos/{proc_id}").read().decode()
-        img_id = re.search(r'/procedimientos/' + proc_id + r'/imagenes/([0-9a-f]{32})', html).group(1)
+        img_id = re.search(r'name="rep-([0-9a-f]{32})"', html).group(1)          # v0.34: un solo «Guardar fotos» para todas
         ver = re.search(r'name="version" value="(\d+)"', html).group(1)
-        post(f"/procedimientos/{proc_id}/imagenes/{img_id}", {"csrf_token": csrf, "in_report": "1", "annotations": '[{"x":0.5,"y":0.5,"text":"lesión"}]'})
+        post(f"/procedimientos/{proc_id}/imagenes/guardar-todas", {"csrf_token": csrf, f"rep-{img_id}": "1", f"loc-{img_id}": "Antro",
+                                                                 f"ann-{img_id}": '[{"x":0.5,"y":0.5,"text":"lesión"}]'})
         post(f"/procedimientos/{proc_id}/guardar", {"csrf_token": csrf, "version": ver, "performed_on": "2026-10-01", "indication_category": "diagnostica",
                                                  "indication": "Dispepsia", "consent_obtained": "1", "sedation_type": "topica", "extent": "segunda_porcion",
                                                  "conclusion": "Estudio normal.", "zline": "coincide",
