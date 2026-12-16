@@ -8,18 +8,32 @@
   (también a los ya finalizados, porque el PDF se arma al imprimir; el texto del informe no cambia).</p>
 <form method="post" class="stack">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h2>Formato del informe</h2>
+  <p class="muted small">Cómo se ordena la información en la hoja. «Tabla» y «Por segmentos» son más compactos y ponen las fotos en la misma
+    hoja, con el nombre del sitio debajo.</p>
+  <div class="style-cards">
+  {% for k, v in LAYOUTS.items() %}
+    <label class="card style-card {% if k == current_lay %}is-current{% endif %}">
+      <span class="row-between"><span><input type="radio" name="report_layout" value="{{ k }}" {% if k == current_lay %}checked{% endif %}> <b>{{ v.split(' (')[0] }}</b></span>
+        {% if k == current_lay %}<span class="tag tag-ok">En uso</span>{% endif %}</span>
+      <span class="small muted">{{ v.split(' (', 1)[1][:-1] }}</span>
+      <a class="btn btn-sm" href="{{ url_for('settings.report_style_sample', estilo=current, formato=k) }}" target="_blank" rel="noopener">👁 Ver ejemplo</a>
+    </label>
+  {% endfor %}
+  </div>
+  <h2>Estilo <span class="muted small">(para el formato Completo)</span></h2>
   <div class="style-cards">
   {% for k, v in STYLES.items() %}
     <label class="card style-card {% if k == current %}is-current{% endif %}">
       <span class="row-between"><span><input type="radio" name="report_style" value="{{ k }}" {% if k == current %}checked{% endif %}> <b>{{ v.split(' (')[0] }}</b></span>
         {% if k == current %}<span class="tag tag-ok">En uso</span>{% endif %}</span>
       <span class="small muted">{{ v.split(' (')[1]|replace(')', '') if ' (' in v }}</span>
-      <a class="btn btn-sm" href="{{ url_for('settings.report_style_sample', estilo=k) }}" target="_blank" rel="noopener">👁 Ver ejemplo</a>
+      <a class="btn btn-sm" href="{{ url_for('settings.report_style_sample', estilo=k, formato='completo') }}" target="_blank" rel="noopener">👁 Ver ejemplo</a>
     </label>
   {% endfor %}
   </div>
   <h2>Colores del informe</h2>
-  <p class="muted small">Se aplican a los estilos Clásico y Moderno (el Formal es siempre en blanco y negro). «Ver ejemplo» abre el informe
+  <p class="muted small">Se aplican a los formatos Tabla y Por segmentos y a los estilos Clásico y Moderno (el Formal es siempre en blanco y negro). «Ver ejemplo» abre el informe
     de muestra con esos colores y el estilo que esté marcado arriba ya guardado.</p>
   <div class="style-cards">
   {% for k, v in PALETTES.items() %}
@@ -36,6 +50,6 @@
     </label>
   {% endfor %}
   </div>
-  <div><button class="btn btn-primary" type="submit">Guardar estilo y colores</button></div>
+  <div><button class="btn btn-primary" type="submit">Guardar formato, estilo y colores</button></div>
 </form>
 {% endblock %}

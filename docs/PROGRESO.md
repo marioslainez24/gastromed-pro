@@ -20,7 +20,7 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
 - De la comparativa con 11 programas quedan: intervalo de vigilancia sugerido, aviso/visto bueno de patología, hoja de alta para el
   paciente con fotos, registro de enfermería, tiempos del flujo, consentimiento firmado en pantalla, cuestionario en tableta, tipos de consulta.
 
-## Etapa 34 · 16-dic-2026 · Endoscopistas y asistentes escritos a mano (v0.34.0 · en `desarrollo`, espera su «ya»)
+## Etapa 34 · 16-dic-2026 · Endoscopistas y asistentes a mano; formatos «Tabla» y «Por segmentos» (v0.34.0 · en `desarrollo`, espera su «ya»)
 
 - Pedido del Dr. Lainez (con captura de «Equipo, personal y técnica»): poder escribir a mano los endoscopistas y los ayudantes.
 - Endoscopista 1 y 2 y Asistente 1 a 3 ya no son menús: son casillas de texto (máx. 120 letras) con **sugerencias** (`<datalist>`) de
@@ -28,7 +28,20 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
   propuesto (el primero de la lista de Ajustes). Lo escrito sale tal cual en el informe y en las firmas (sin firma escaneada si no es el
   médico de Ajustes). Sin migración: se guarda igual que antes (`endoscopist`, `endoscopist_2`, `assistants_list`).
 - Nota de diseño: el `<datalist>` va DESPUÉS de las filas, porque `fieldset.card > legend + *` limpia el flotado del título.
-- Pruebas: 265 pasan (`tests/test_v034.py`; se adaptaron 3 pruebas de v0.20/v0.22 que buscaban los menús). Navegador sin errores.
+- **Formatos del informe** (pedido el mismo día, con dos informes de ejemplo: «quiero que los informes sean así»): Ajustes → Estilo del
+  informe → «Formato del informe» (migración 0028 `clinic_settings.report_layout`, `pdf.REPORT_LAYOUTS`):
+  - **Completo**: el de siempre (con estilo Clásico / Formal / Moderno).
+  - **Tabla** (como su ejemplo 1): «DATOS DEL PACIENTE» en etiqueta/valor a dos columnas, «Endoscopista» en negrita, línea; luego cada
+    parte con la etiqueta subrayada de color a la izquierda y el texto a la derecha (motivo, tipo de estudio, sedación y preparación,
+    personal y equipo en negrita, alcance, cada segmento, biopsias, intervenciones, complicaciones, conclusión NUMERADA en mayúsculas,
+    recomendaciones, seguimiento); fotos 2 por fila (~6 cm) con el sitio debajo; firma(s) al final.
+  - **Por segmentos** (como su ejemplo 2): franja de color con paciente (APELLIDOS, Nombre en mayúsculas), edad, sexo, documento,
+    expediente, premedicación/sedación, motivo, equipo, asistente(s) en negrita, fecha, atención y endoscopista(s) en negrita; títulos de
+    segmento en color y mayúsculas con el texto al lado y las demás líneas como viñetas; «IMPRESIÓN DIAGNÓSTICA» numerada en negrita y
+    mayúsculas; «BIOPSIA: SÍ/NO · LUGAR · FRASCOS»; fotos 4 por fila con el sitio en cursiva debajo.
+  - Ambos usan los logos (de la clínica elegida), la paleta de colores, el esquema anatómico y la tabla de hallazgos si existen, adendas,
+    BORRADOR y dos firmas si hay Endoscopista 2. Sin folio ni alergias. La conclusión se numera sola (quita números o viñetas que ya traiga).
+- Pruebas: 266 pasan (`tests/test_v034.py`; se adaptaron 3 pruebas de v0.20/v0.22 que buscaban los menús). Navegador sin errores.
 
 ## Etapa 33 · 8-dic-2026 · Logos por clínica en todo, acceso desde fuera, tipos de consulta y FibroScan (v0.33.0 · PUBLICADA 8-dic-2026 como v0.33.0-37)
 

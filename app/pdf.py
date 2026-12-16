@@ -1,6 +1,7 @@
 """Generación de PDF (ReportLab). Tamaños carta (216×279 mm) y A4 (210×297 mm)."""
 import io
 import json
+import re
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
@@ -389,6 +390,10 @@ def _annotated_jpeg(raw: bytes, annotations: list, max_px=900) -> bytes:
 # ---- Estilos del informe de endoscopia (v0.22.0, a pedido del Dr. Lainez) ----------------------------------------------------
 REPORT_STYLES = {"clasico": "Clásico (verde, con recuadro de color)", "formal": "Formal (blanco y negro, letra tipo libro)",
                  "moderno": "Moderno (franja de color arriba)"}
+# v0.34 (pedido del Dr. Lainez, 16-dic-2026, con dos informes de ejemplo): formato del informe
+REPORT_LAYOUTS = {"completo": "Completo (el de siempre, todas las secciones con título)",
+                  "tabla": "Tabla (nombre de cada parte a la izquierda y el texto a la derecha; 2 fotos grandes por fila)",
+                  "segmentos": "Por segmentos (franja de color con los datos del paciente; títulos de color; 4 fotos por fila)"}
 
 
 # Paletas de color del informe (v0.31, pedido del Dr. Lainez 8-dic-2026). «accent»: líneas y franja; «title»: títulos de sección;
@@ -584,7 +589,9 @@ def _report_heading(style, X, text, width):
 
 
 def procedure_pdf(pr, d, p, s, size, images, scope, addenda, D, assets=None, endo=None, allergies=(), endo2=None, style="clasico",
-                  palette="verde") -> bytes:
+                  palette="verde", layout="completo") -> bytes:
+    if layout in ("tabla", "segmentos"):
+        return _procedure_compact(layout, pr, d, p, s, size, images, scope, addenda, D, assets, endo, endo2, palette)
     from reportlab.platypus import Image as RLImage
     style = style if style in REPORT_STYLES else "clasico"
     X = _report_styles(style, palette)
@@ -1102,6 +1109,288 @@ def fibroscan_pdf(e, d, res, p, s, size, assets=None, previous=()) -> bytes:
             canvas.translate(pagesize[0] / 2, pagesize[1] / 2)
             canvas.rotate(35)
             canvas.drawCentredString(0, 0, "ANULADO")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    return buf.getvalue()
+
+
+
+# ---- Formatos «Tabla» y «Por segmentos» del informe de endoscopia (v0.34.0) ----------------------------------------------------
+def _numbered(text):
+    """Conclusión en lista numerada: una línea por diagnóstico (quita números o viñetas que ya traiga)."""
+    lines = [re.sub(r"^\s*(?:\d+\s*[.)-]|[-•*·])\s*", "", x).strip() for x in (text or "").splitlines()]
+    return [x for x in lines if x]
+
+
+def _image_grid(images, width, cols, cap_style, upper=False):
+    from reportlab.platypus import Image as RLImage
+    from PIL import Image as PILImage
+    cw = width / cols
+    cells, row = [], []
+    for im, raw in images:
+        ann = json.loads(im["annotations"] or "[]")
+        jpg = _annotated_jpeg(raw, ann)
+        w, h = PILImage.open(io.BytesIO(jpg)).size
+        box_w = min(cw - 4 * mm, 62 * mm if cols <= 2 else cw - 4 * mm)        # como en los informes de ejemplo: fotos de ~6 cm
+        box_h = 52 * mm if cols <= 2 else 40 * mm
+        sc = min(box_w / w, box_h / h)
+        img = RLImage(io.BytesIO(jpg), width=w * sc, height=h * sc)
+        cap = " · ".join(x for x in [im["location"], im["caption"]] if x)
+        if ann:
+            cap += (" · " if cap else "") + "; ".join(f"{i}: {a['text']}" for i, a in enumerate(ann, 1) if a.get("text"))
+        row.append([img, Paragraph(_e(cap.upper() if upper else cap), cap_style)])
+        if len(row) == cols:
+            cells.append(row)
+            row = []
+    if row:
+        cells.append(row + [""] * (cols - len(row)))
+    t = Table(cells, colWidths=[cw] * cols)
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 2 * mm), ("RIGHTPADDING", (0, 0), (-1, -1), 2 * mm),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 3 * mm)]))
+    return t
+
+
+def _procedure_compact(layout, pr, d, p, s, size, images, scope, addenda, D, assets, endo, endo2, palette):
+    from datetime import date as _date
+    X = _report_styles("clasico", palette)
+    P = X["_pal"]
+    buf = io.BytesIO()
+    pagesize = LETTER if size == "carta" else A4
+    title = D.KINDS[pr["kind"]]
+    doc = SimpleDocTemplate(buf, pagesize=pagesize, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=12 * mm, bottomMargin=18 * mm,
+                            title=f"Informe de {title}", author=(endo or {}).get("name") or s["doctor_display_name"], creator="GastroMed Pro")
+    width = pagesize[0] - 32 * mm
+    endo = endo or {"name": s["doctor_display_name"], "owner": True, "detail": None}
+    signer = endo["name"] or s["doctor_display_name"]
+    all_assets = assets or {}
+    if not endo["owner"]:
+        assets = {k: v for k, v in all_assets.items() if k != "firma"}
+    sub = [x for x in ([s["specialty"], f"Colegiación: {s['license_number']}" if s["license_number"] else None] if endo["owner"] else [endo.get("detail")])
+           + [s["address"], f"Tel.: {s['phones']}" if s["phones"] else None] if x]
+    draft = pr["status"] != "finalizado"
+    try:
+        on = _date.fromisoformat(pr["performed_on"])
+    except (TypeError, ValueError):
+        on = None
+    body = ParagraphStyle("cp-body", parent=X["body"], fontSize=11.5, leading=16)
+    lab = ParagraphStyle("cp-lab", parent=body, fontName="Helvetica-Bold", textColor=P["title"])
+    small = X["small"]
+    head_color = P["title"].hexval().replace("0x", "#")
+
+    # ---- datos comunes ------------------------------------------------------------------------------------------------------------
+    doc_txt = "sin documento" if p["document_type"] in (None, "", "sin_documento") else \
+        f"{label('document_type', p['document_type'])} {p['document_number'] or '—'}"
+    care = D.care_text(d)
+    ind_short = D.INDICATION_SHORT.get(pr["indication_category"] or "", "")
+    sed = D.SEDATION.get(d.get("sedation_type") or "", "")
+    sed_txt = "; ".join(x for x in [
+        ("Sedación: " + sed + (f" ({d['sedation_agents']})" if d.get("sedation_agents") else "")) if sed else
+        (f"Sedación: {d['sedation_agents']}" if d.get("sedation_agents") else None),
+        f"ASA {d['asa']}" if d.get("asa") else None,
+        ("Consentimiento informado obtenido" if d.get("consent_obtained") else "Consentimiento NO registrado"),
+        (f"Preparación: {d['prep_product']}" + (f" ({d['prep_regimen']})" if d.get("prep_regimen") else "")) if d.get("prep_product") else None,
+        f"Anticoagulación: {d['anticoagulation']}" if d.get("anticoagulation") else None] if x)
+    endo1 = d.get("endoscopist") or signer
+    staff = [f"<b>Endoscopista{' 1' if d.get('endoscopist_2') else ''}: {_e(endo1)}</b>",
+             f"<b>Endoscopista 2: {_e(d['endoscopist_2'])}</b>" if d.get("endoscopist_2") else None,
+             f"<b>Asistentes: {_e(d['assistants'])}</b>" if d.get("assistants") else None,
+             f"Equipo: {_e(scope['name'])}" + (f" (serie {_e(scope['serial'])})" if scope and scope["serial"] else "") if scope else None]
+    staff = [x for x in staff if x]
+    ext = dict(D.EXTENT[pr["kind"]]).get(pr["extent"] or "", "")
+    alcance = "; ".join(x for x in [
+        f"{D.EXTENT_LABEL}: {ext[0].lower() + ext[1:] if ext[:1].isupper() and not ext.startswith(('Íleon',)) else ext}" if ext else None,
+        ("estudio completo" if pr["complete"] == 1 else ("estudio incompleto" + (f": {d['incomplete_reason']}" if d.get("incomplete_reason") else "")))
+        if pr["complete"] is not None else None,
+        f"tiempo de retirada {pr['withdrawal_minutes']:g} min" if pr["withdrawal_minutes"] is not None else None,
+        (f"Boston {(pr['bbps_right'] or 0) + (pr['bbps_transverse'] or 0) + (pr['bbps_left'] or 0)}/9 "
+         f"(D {pr['bbps_right']}, T {pr['bbps_transverse']}, I {pr['bbps_left']})") if pr["bbps_right"] is not None else None] if x)
+    nar = d.get("narrative") or {}
+    segs = []
+    for key, name in D.NARRATIVE[pr["kind"]]:
+        txt = nar.get(key) or ""
+        if key == "ueg" and d.get("zline"):
+            txt = (D.zline_text(d) + " " + txt).strip()
+        if txt:
+            segs.append((name, txt))
+    dx = _numbered(d.get("conclusion"))
+    jars = d.get("jars") or []
+    comps = ", ".join(D.COMPLICATIONS[c] for c in d.get("complications", []))
+    comp_txt = (comps + (f". {d['complication_detail']}" if d.get("complication_detail") else "")) if comps else ""
+    follow = "\n".join(x for x in [d.get("follow_up") or "", f"Control / vigilancia: {fmt_birth(pr['surveillance_due'])}"
+                                    if pr["surveillance_due"] else ""] if x)
+
+    def para(txt, st=body):
+        return Paragraph(_e(txt).replace("\n", "<br/>"), st)
+
+    story = _report_header("clasico", X, signer, sub, f"INFORME DE {title.upper()}",
+                           f"Fecha: {fmt_birth(pr['performed_on'])}" + ("<br/><b>BORRADOR</b>" if draft else ""), assets, width)
+    if layout == "tabla":
+        # ---- DATOS DEL PACIENTE (etiqueta: valor, dos columnas) -------------------------------------------------------------------
+        pdata = [("Nombre y apellido", f"{p['first_names']} {p['last_names']}", "Edad", age(p["birth_date"], on)),
+                 ("Documento", doc_txt, "Sexo", label("sex", p["sex"])),
+                 ("Expediente", p["mrn"], "Nacimiento", fmt_birth(p["birth_date"]) if p["birth_date"] else "—")]
+        extra = [(k, v) for k, v in [("Atención", care), ("Servicio", d.get("ward")), ("Lugar", d.get("facility")),
+                                      ("Exp. del hospital", d.get("facility_record")), ("Médico que refiere", p["referring_physician"]),
+                                      ("Aseguradora", p["payer"])] if v]
+        while extra:
+            a = extra.pop(0)
+            b = extra.pop(0) if extra else ("", "")
+            pdata.append((a[0], a[1], b[0], b[1]))
+        rows = [[Paragraph(f"<b>{_e(a)}</b>", body) if a else "", para(b or ""), Paragraph(f"<b>{_e(c)}</b>", body) if c else "", para(dd or "")]
+                for a, b, c, dd in pdata]
+        pt = Table(rows, colWidths=[width * 0.22, width * 0.4, width * 0.16, width * 0.22])
+        pt.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
+        story += [Spacer(1, 4 * mm), Paragraph(f"<u><b>DATOS DEL PACIENTE</b></u>", lab), Spacer(1, 1.5 * mm), pt, Spacer(1, 2 * mm),
+                  Paragraph(f"<b>Endoscopista: {_e(endo1)}</b>", body), Spacer(1, 3 * mm)]
+        line = Table([[""]], colWidths=[width], rowHeights=[1])
+        line.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.8, P["accent"])]))
+        story.append(line)
+        # ---- etiqueta a la izquierda, texto a la derecha -------------------------------------------------------------------------
+        items = [("Motivo de consulta", d.get("indication")), ("Tipo de estudio", ind_short), ("Sedación y preparación", sed_txt),
+                 ("Personal y equipo", "\x00" + "<br/>".join(staff) if staff else ""), ("Alcance de la exploración", alcance)]
+        items += [(name, txt) for name, txt in segs]
+        if jars:
+            items.append(("Biopsias", "\n".join(f"Frasco {j['jar']}: {j['site']}" + (f" — {j['desc']}" if j.get("desc") else "")
+                                                + (f" ({j['pieces']} fragmentos)" if j.get("pieces") else "") for j in jars)))
+        items += [("Intervenciones", d.get("interventions")), ("Material", d.get("materials")), ("Complicaciones", comp_txt)]
+        if dx:
+            items.append(("Conclusión", "\x00" + "<br/>".join(f"<b>{i}. {_e(x.upper())}</b>" for i, x in enumerate(dx, 1))))
+        items += [("Recomendaciones", d.get("recommendations")), ("Seguimiento", follow)]
+        rows = []
+        for name, txt in items:
+            if not txt:
+                continue
+            val = Paragraph(txt[1:], body) if txt.startswith("\x00") else para(txt)
+            rows.append([Paragraph(f"<u>{_e(name)}</u>:", lab), val])
+        t = Table(rows, colWidths=[width * 0.3, width * 0.7])
+        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                               ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
+        story += [Spacer(1, 3 * mm), t, Spacer(1, 4 * mm)]
+        cols, cap_st, upper = 2, ParagraphStyle("cp-cap", parent=small, alignment=1), False
+    else:
+        # ---- franja de color con los datos del paciente ------------------------------------------------------------------------------
+        def kv(k, v):
+            return f"<b>{_e(k)}:</b> {_e(v)}" if v else ""
+        band = [[Paragraph(f"<b>Paciente:</b> <b>{_e(p['last_names'].upper())}, {_e(p['first_names'].upper())}</b>", body),
+                 Paragraph(kv("Edad", age(p["birth_date"], on)), body), Paragraph(kv("Sexo", label("sex", p["sex"])), body)],
+                [Paragraph(kv("Documento", doc_txt), body), Paragraph(kv("Expediente", p["mrn"]), body), ""],
+                [Paragraph(kv("Premedicación / sedación", sed_txt), body), "", ""],
+                [Paragraph(kv("Motivo", (d.get("indication") or "").upper()) or kv("Tipo de estudio", ind_short), body), "", ""],
+                [Paragraph(kv("Equipo", scope["name"] if scope else ""), body), Paragraph(
+                    f"<b>Asistente{'s' if ',' in (d.get('assistants') or '') else ''}: {_e(d['assistants'])}</b>" if d.get("assistants") else "",
+                    body), ""],
+                [Paragraph(kv("Fecha", fmt_birth(pr["performed_on"])), body), Paragraph(kv("Atención", care), body), ""],
+                [Paragraph(f"<b>Endoscopista{' 1' if d.get('endoscopist_2') else ''}: {_e(endo1)}</b>"
+                           + (f" · <b>Endoscopista 2: {_e(d['endoscopist_2'])}</b>" if d.get("endoscopist_2") else ""), body), "", ""]]
+        band = [r for r in band if any(getattr(c, "text", c) for c in r)]
+        spans = []
+        for i, r in enumerate(band):
+            if r[1] == "" and r[2] == "":
+                spans.append(("SPAN", (0, i), (2, i)))
+            elif r[2] == "":
+                spans.append(("SPAN", (1, i), (2, i)))
+        bt = Table(band, colWidths=[width * 0.52, width * 0.26, width * 0.22])
+        bt.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), P["light"]), ("LINEABOVE", (0, 0), (-1, 0), 1.2, P["accent"]),
+                                ("LINEBELOW", (0, -1), (-1, -1), 1.2, P["accent"]), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                ("TOPPADDING", (0, 0), (-1, -1), 2.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+                                ("LEFTPADDING", (0, 0), (-1, -1), 6)] + spans))
+        story += [Spacer(1, 4 * mm), bt, Spacer(1, 5 * mm)]
+        segh = ParagraphStyle("cp-seg", parent=body, fontName="Helvetica-Bold", fontSize=12.5, textColor=P["title"])
+        bullet = ParagraphStyle("cp-bul", parent=body, leftIndent=14, bulletIndent=4)
+        if alcance:
+            story += [Paragraph(f"<font color='{head_color}'><b>ALCANCE:</b></font> " + _e(alcance), body), Spacer(1, 2.5 * mm)]
+        for name, txt in segs:
+            lines = [x.strip() for x in txt.splitlines() if x.strip()]
+            block = [Paragraph(f"<font color='{head_color}'><b>{_e(name.upper())}:</b></font> " + _e(lines[0]), body)]
+            block += [Paragraph(_e(x.lstrip("•-* ")), bullet, bulletText="•") for x in lines[1:]]
+            story += [KeepTogether(block), Spacer(1, 2.5 * mm)]
+        if dx:
+            story += [Spacer(1, 2 * mm), KeepTogether([Paragraph("IMPRESIÓN DIAGNÓSTICA:", segh), Spacer(1, 1.5 * mm)]
+                                                      + [Paragraph(f"<b>{_e(x.upper())}</b>", bullet, bulletText=f"{i}.") for i, x in enumerate(dx, 1)]),
+                      Spacer(1, 4 * mm)]
+        if jars:
+            sites = ", ".join(dict.fromkeys(j["site"] for j in jars if j.get("site")))
+            story += [Paragraph(f"<b>BIOPSIA:</b> SÍ &nbsp;&nbsp;&nbsp; <b>LUGAR:</b> {_e(sites.upper())} &nbsp;&nbsp;&nbsp; "
+                                f"<b>FRASCOS:</b> {len(jars)}", body), Spacer(1, 3 * mm)]
+        else:
+            story += [Paragraph("<b>BIOPSIA:</b> NO", body), Spacer(1, 3 * mm)]
+        for name, txt in (("Intervenciones", d.get("interventions")), ("Material", d.get("materials")), ("Complicaciones", comp_txt),
+                          ("Recomendaciones", d.get("recommendations")), ("Seguimiento", follow)):
+            if txt:
+                story += [KeepTogether([Paragraph(f"<font color='{head_color}'><b>{name.upper()}:</b></font> " + _e(txt).replace("\n", "<br/>"), body)]),
+                          Spacer(1, 2.5 * mm)]
+        cols, cap_st, upper = 4, ParagraphStyle("cp-cap4", parent=small, alignment=1, fontName="Helvetica-Oblique"), True
+
+    # ---- hallazgos detallados, esquema, fotos ---------------------------------------------------------------------------------------
+    if d.get("findings"):
+        frows = [[Paragraph(f"<b>{h}</b>", small) for h in ("Segmento", "Hallazgo", "Clasificación / tamaño", "Frasco")]]
+        for f in d["findings"]:
+            cl = []
+            if f.get("classification"):
+                grp, short, _desc = D.CLASS_LOOKUP[f["classification"]]
+                cl.append(f"{D.CLASSIFICATIONS[grp][0]} {short}")
+            if f.get("prague_c") is not None or f.get("prague_m") is not None:
+                cl.append(f"Praga C{f.get('prague_c') or 0:g} M{f.get('prague_m') or 0:g}")
+            if f.get("size_mm"):
+                cl.append(f"{f['size_mm']:g} mm")
+            if f.get("removed"):
+                cl.append(f"Resección: {f['removed']}")
+            frows.append([Paragraph(_e(f["segment"]), small), Paragraph(_e(" · ".join(x for x in [f.get("type"), f.get("desc")] if x)), small),
+                          Paragraph(_e(" · ".join(cl)), small), Paragraph(str(f.get("jar") or ""), small)])
+        ft = Table(frows, colWidths=[width * 0.2, width * 0.45, width * 0.27, width * 0.08], repeatRows=1)
+        ft.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, P["grid"]), ("BACKGROUND", (0, 0), (-1, 0), P["light"]),
+                                ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        story += [Paragraph("<b>Hallazgos detallados</b>", lab), Spacer(1, 1.5 * mm), ft, Spacer(1, 4 * mm)]
+    if d.get("marks"):
+        from . import anatomy as A
+        dr = A.drawing(pr["kind"], d["marks"], width * 0.45)
+        if dr:
+            legend = [Paragraph(f"<b>{i}.</b> <font color='{A.KINDS_OF_MARK[m['kind']][1]}'>●</font> <b>{_e(m['seg'])}</b> · "
+                                f"{_e(A.KINDS_OF_MARK[m['kind']][0])}" + (f": {_e(m['label'])}" if m.get("label") else "")
+                                + (f" · frasco {m['jar']}" if m.get("jar") else ""), small) for i, m in enumerate(d["marks"], 1)]
+            at = Table([[dr, legend]], colWidths=[dr.width + 4 * mm, width - dr.width - 4 * mm])
+            at.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+            story += [KeepTogether([Paragraph("<b>Esquema anatómico</b>", lab), Spacer(1, 1.5 * mm), at]), Spacer(1, 4 * mm)]
+    if images:
+        story += [_image_grid(images, width, cols, cap_st, upper), Spacer(1, 2 * mm)]
+    for a in addenda:
+        story += [KeepTogether([Paragraph(f"<b>Adenda · {_e(a['full_name'])} · {_e(a['created_at'][:10])}</b>", lab),
+                                para(a["text"])]), Spacer(1, 3 * mm)]
+
+    # ---- firma(s) al final ---------------------------------------------------------------------------------------------------------
+    def sig_block(name, role, own_assets):
+        img = _sig_img(own_assets)
+        sb = Table([[img], [Paragraph(f"<b>{_e(name)}</b><br/><b>{role}</b> · Nombre, firma y sello", X.get("sigsub", X["sub"]))]],
+                   colWidths=[78 * mm], rowHeights=[16 * mm if img else 13 * mm, None])
+        sb.setStyle(TableStyle([("LINEBELOW", (0, 0), (0, 0), 0.8, INK), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+        return sb
+    if endo2:
+        a2 = all_assets if endo2["owner"] else {k: v for k, v in all_assets.items() if k != "firma"}
+        outer = Table([[sig_block(signer, "Endoscopista 1", assets), sig_block(endo2["name"], "Endoscopista 2", a2)]], colWidths=[width / 2, width / 2])
+        outer.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+    else:
+        outer = Table([[sig_block(signer, "Endoscopista", assets)]], colWidths=[width])
+        outer.setStyle(TableStyle([("ALIGN", (0, 0), (0, 0), "RIGHT")]))
+    while story and isinstance(story[-1], Spacer):
+        story.pop()
+    last = story.pop()
+    last = list(last._content) if isinstance(last, KeepTogether) else [last]
+    story.append(KeepTogether(last + [Spacer(1, 10 * mm), outer]))
+
+    def on_page(canvas, dd):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8.5)
+        canvas.setFillColor(MUTED)
+        canvas.drawRightString(pagesize[0] - 16 * mm, 10 * mm, f"Página {dd.page}")
+        if draft:
+            canvas.setFont("Helvetica-Bold", 60)
+            canvas.setFillColor(colors.Color(0.6, 0.6, 0.6, alpha=0.2))
+            canvas.translate(pagesize[0] / 2, pagesize[1] / 2)
+            canvas.rotate(35)
+            canvas.drawCentredString(0, 0, "BORRADOR")
         canvas.restoreState()
 
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)

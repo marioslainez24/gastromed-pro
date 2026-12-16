@@ -458,9 +458,10 @@ def backups_drive():
 
 
 # ------------------------------------------------------------------------------------------------ estilo del informe (v0.22.0)
-def sample_report_pdf(style, s, assets, size, palette=None):  # noqa: PLR0913
+def sample_report_pdf(style, s, assets, size, palette=None, layout=None):  # noqa: PLR0913
     """Informe de EJEMPLO con datos ficticios para ver cómo queda cada estilo (no usa ningún paciente real)."""
     palette = palette or s["report_palette"]
+    layout = layout or s["report_layout"]
     from . import endoscopy_defs as D
     from .pdf import procedure_pdf
     pr = {"id": "0" * 32, "kind": "eda", "status": "finalizado", "performed_on": local_today().isoformat(), "indication_category": "diagnostica",
@@ -471,31 +472,40 @@ def sample_report_pdf(style, s, assets, size, palette=None):  # noqa: PLR0913
          "referring_physician": None, "payer": None}
     d = {"indication": "Dispepsia (texto de ejemplo)", "consent_obtained": True, "asa": "I", "sedation_type": "moderada",
          "endoscopist": s["doctor_display_name"], "assistants": "Asistente de ejemplo", "care_setting": "externa",
-         "narrative": {"esofago": "Mucosa de aspecto normal (texto de ejemplo).", "estomago": "Eritema leve en antro (texto de ejemplo).",
-                       "duodeno": "Sin alteraciones (texto de ejemplo)."},
-         "conclusion": "Gastropatía eritematosa leve de antro (ejemplo).", "recommendations": "Texto de ejemplo.", "complications": []}
-    return procedure_pdf(pr, d, p, s, size, [], None, [], D, assets, allergies=(), style=style, palette=palette)
+         "narrative": {"esofago": "Luz y calibre conservados; mucosa de aspecto normal (texto de ejemplo).",
+                       "ueg": "A 38 cm de la arcada dentaria, coincide con la línea Z (ejemplo).",
+                       "estomago": "Lago gástrico claro.\nFondo y cuerpo: mucosa de aspecto normal.\nAntro: eritema leve en parches; se toma biopsia "
+                                   "(frasco 1).\nPíloro: central y permeable.",
+                       "duodeno": "Bulbo y segunda porción sin alteraciones (texto de ejemplo)."},
+         "jars": [{"jar": 1, "site": "Antro", "pieces": 2}],
+         "conclusion": "Gastropatía eritematosa leve de antro (ejemplo).\nEsófago y duodeno normales.", "recommendations": "Texto de ejemplo.",
+         "complications": []}
+    return procedure_pdf(pr, d, p, s, size, [], None, [], D, assets, allergies=(), style=style, palette=palette, layout=layout)
 
 
 @bp.route("/estilo-informe", methods=["GET", "POST"])
 @require("ajustes.editar")
 def report_style():
-    from .pdf import REPORT_PALETTES, REPORT_STYLES
+    from .pdf import REPORT_LAYOUTS, REPORT_PALETTES, REPORT_STYLES
     db = get_db()
     org = g.user["org_id"]
-    cur, cur_pal = db.execute("SELECT report_style, report_palette FROM clinic_settings WHERE org_id = ?", (org,)).fetchone()
+    cur, cur_pal, cur_lay = db.execute("SELECT report_style, report_palette, report_layout FROM clinic_settings WHERE org_id = ?",
+                                       (org,)).fetchone()
     if request.method == "POST":
         st = request.form.get("report_style") or cur
         pal = request.form.get("report_palette") or cur_pal
-        if st not in REPORT_STYLES or pal not in REPORT_PALETTES:
+        lay = request.form.get("report_layout") or cur_lay
+        if st not in REPORT_STYLES or pal not in REPORT_PALETTES or lay not in REPORT_LAYOUTS:
             abort(400)
         with write_tx(db):
-            db.execute("UPDATE clinic_settings SET report_style = ?, report_palette = ?, updated_at = ?, updated_by = ?, version = version + 1"
-                       " WHERE org_id = ?", (st, pal, utcnow(), g.user["id"], org))
-            audit("estilo_informe_cambiado", "ajustes", org, {"estilo": st, "paleta": pal}, db=db)
-        flash(f"Estilo del informe: {REPORT_STYLES[st].split(' (')[0]} · colores: {REPORT_PALETTES[pal]['name']}.", "ok")
+            db.execute("UPDATE clinic_settings SET report_style = ?, report_palette = ?, report_layout = ?, updated_at = ?, updated_by = ?,"
+                       " version = version + 1 WHERE org_id = ?", (st, pal, lay, utcnow(), g.user["id"], org))
+            audit("estilo_informe_cambiado", "ajustes", org, {"estilo": st, "paleta": pal, "formato": lay}, db=db)
+        flash(f"Formato: {REPORT_LAYOUTS[lay].split(' (')[0]} · estilo: {REPORT_STYLES[st].split(' (')[0]} · colores: "
+              f"{REPORT_PALETTES[pal]['name']}.", "ok")
         return redirect(url_for("settings.report_style"))
-    return render_template("ajustes/estilo_informe.html", STYLES=REPORT_STYLES, current=cur, PALETTES=REPORT_PALETTES, current_pal=cur_pal)
+    return render_template("ajustes/estilo_informe.html", STYLES=REPORT_STYLES, current=cur, PALETTES=REPORT_PALETTES, current_pal=cur_pal,
+                           LAYOUTS=REPORT_LAYOUTS, current_lay=cur_lay)
 
 
 @bp.route("/estilo-informe/ejemplo")
@@ -510,9 +520,11 @@ def report_style_sample():
     lh = get_letterhead(g.user["org_id"], request.args.get("membrete")) if request.args.get("membrete") else None
     s = get_db().execute("SELECT * FROM clinic_settings WHERE org_id = ?", (g.user["org_id"],)).fetchone()
     pal = request.args.get("colores") or s["report_palette"]
-    if st not in REPORT_STYLES or pal not in REPORT_PALETTES:
+    from .pdf import REPORT_LAYOUTS
+    lay = request.args.get("formato") or s["report_layout"]
+    if st not in REPORT_STYLES or pal not in REPORT_PALETTES or lay not in REPORT_LAYOUTS:
         abort(400)
-    resp = make_response(sample_report_pdf(st, s, load_assets(g.user["org_id"], lh["id"] if lh else None), s["paper_size"], pal))
+    resp = make_response(sample_report_pdf(st, s, load_assets(g.user["org_id"], lh["id"] if lh else None), s["paper_size"], pal, lay))
     resp.headers["Content-Type"] = "application/pdf"
     resp.headers["Content-Disposition"] = f'inline; filename="ejemplo-estilo-{st}.pdf"'
     return resp
