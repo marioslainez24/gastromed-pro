@@ -106,3 +106,21 @@ def test_elegir_todas_las_fotos_de_una_vez(env):
     r = med.post(f"/procedimientos/{proc}/imagenes/guardar-todas", data={"csrf_token": tok, **{f"loc-{i}": "" for i in ids}})
     assert db.execute("SELECT SUM(in_report) FROM procedure_images WHERE procedure_id = ?", (proc,)).fetchone()[0] == 0
     assert med.post(f"/procedimientos/{proc}/imagenes/guardar-todas", data={"csrf_token": tok, f"loc-{ids[0]}": "", f"ann-{ids[0]}": "nada"}).status_code == 400
+
+
+def test_dibujo_del_organo_segun_el_estudio(env):
+    from app import organ_art
+    from app.pdf import _palette
+    P = _palette("verde")
+    for kind in ("eda", "colonoscopia", "rectosigmoidoscopia", "cpre", "use"):
+        d = organ_art.drawing(kind, 120, P)
+        assert d is not None and d.width == 120 and d.height > 100
+    assert organ_art.drawing("otro", 120, P) is None
+    med = login(env["app"], "propietario")
+    tok = csrf(med)
+    med.post("/ajustes/estilo-informe", data={"csrf_token": tok, "report_style": "clasico", "report_palette": "vino", "report_layout": "segmentos"})
+    pid = create_patient(med)
+    for kind in ("colonoscopia", "cpre", "eda"):
+        proc = new_proc(med, pid, tok, kind)
+        r = med.get(f"/procedimientos/{proc}/pdf")
+        assert r.status_code == 200 and r.data[:4] == b"%PDF", kind

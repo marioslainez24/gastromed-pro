@@ -9,6 +9,7 @@ from reportlab.lib.pagesizes import A4, LETTER
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus.flowables import Flowable
 
 from .util import age, fmt_birth, label, parse_utc
 from zoneinfo import ZoneInfo
@@ -1133,7 +1134,7 @@ def _image_grid(images, width, cols, cap_style, upper=False):
         jpg = _annotated_jpeg(raw, ann)
         w, h = PILImage.open(io.BytesIO(jpg)).size
         box_w = min(cw - 4 * mm, 62 * mm if cols <= 2 else cw - 4 * mm)        # como en los informes de ejemplo: fotos de ~6 cm
-        box_h = 52 * mm if cols <= 2 else 40 * mm
+        box_h = 52 * mm if cols == 2 else (44 * mm if cols == 1 else 40 * mm)
         sc = min(box_w / w, box_h / h)
         img = RLImage(io.BytesIO(jpg), width=w * sc, height=h * sc)
         cap = " · ".join(x for x in [im["location"], im["caption"]] if x)
@@ -1150,6 +1151,27 @@ def _image_grid(images, width, cols, cap_style, upper=False):
                            ("LEFTPADDING", (0, 0), (-1, -1), 2 * mm), ("RIGHTPADDING", (0, 0), (-1, -1), 2 * mm),
                            ("BOTTOMPADDING", (0, 0), (-1, -1), 3 * mm)]))
     return t
+
+
+class _SideBox(Flowable):
+    """Envuelve una tabla para usarla como «imagen» en ImageAndFlowables (texto a la izquierda, columna a la derecha)."""
+
+    def __init__(self, inner):
+        super().__init__()
+        self.inner = inner
+
+    def wrap(self, aW, aH):
+        self.width, self.height = self.inner.wrap(aW, aH)
+        return self.width, self.height
+
+    def _restrictSize(self, aW, aH):
+        return self.wrap(aW, aH)
+
+    def _unRestrictSize(self):
+        pass
+
+    def draw(self):
+        self.inner.drawOn(self.canv, 0, 0)
 
 
 def _procedure_compact(layout, pr, d, p, s, size, images, scope, addenda, D, assets, endo, endo2, palette):
@@ -1302,15 +1324,35 @@ def _procedure_compact(layout, pr, d, p, s, size, images, scope, addenda, D, ass
         bullet = ParagraphStyle("cp-bul", parent=body, leftIndent=14, bulletIndent=4)
         if alcance:
             story += [Paragraph(f"<font color='{head_color}'><b>ALCANCE:</b></font> " + _e(alcance), body), Spacer(1, 2.5 * mm)]
+        left = []
         for name, txt in segs:
             lines = [x.strip() for x in txt.splitlines() if x.strip()]
-            block = [Paragraph(f"<font color='{head_color}'><b>{_e(name.upper())}:</b></font> " + _e(lines[0]), body)]
-            block += [Paragraph(_e(x.lstrip("•-* ")), bullet, bulletText="•") for x in lines[1:]]
-            story += [KeepTogether(block), Spacer(1, 2.5 * mm)]
+            left.append(Paragraph(f"<font color='{head_color}'><b>{_e(name.upper())}:</b></font> " + _e(lines[0]), body))
+            left += [Paragraph(_e(x.lstrip("•-* ")), bullet, bulletText="•") for x in lines[1:]]
+            left.append(Spacer(1, 2.5 * mm))
         if dx:
-            story += [Spacer(1, 2 * mm), KeepTogether([Paragraph("IMPRESIÓN DIAGNÓSTICA:", segh), Spacer(1, 1.5 * mm)]
-                                                      + [Paragraph(f"<b>{_e(x.upper())}</b>", bullet, bulletText=f"{i}.") for i, x in enumerate(dx, 1)]),
-                      Spacer(1, 4 * mm)]
+            left += [Spacer(1, 2 * mm), Paragraph("IMPRESIÓN DIAGNÓSTICA:", segh), Spacer(1, 1.5 * mm)]
+            left += [Paragraph(f"<b>{_e(x.upper())}</b>", bullet, bulletText=f"{i}.") for i, x in enumerate(dx, 1)]
+            left.append(Spacer(1, 4 * mm))
+        # v0.34: a la derecha, el dibujo del órgano (estómago / colon / vía biliar) y debajo la primera foto, como en su ejemplo
+        from . import organ_art
+        from reportlab.platypus.flowables import ImageAndFlowables
+        col_w = 50 * mm
+        art = organ_art.drawing(pr["kind"], col_w - 6 * mm, P)
+        side = [[art]] if art else []
+        if images:
+            first, images = images[0], images[1:]
+            side += [[_image_grid([first], col_w, 1, ParagraphStyle("cp-cap1", parent=small, alignment=1, fontName="Helvetica-Oblique"),
+                                  True)]]
+        if side and left:
+            st = Table(side, colWidths=[col_w])
+            st.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                    ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3 * mm)]))
+            story.append(ImageAndFlowables(_SideBox(st), left, imageSide="right", imageLeftPadding=4 * mm))
+            story.append(Spacer(1, 3 * mm))
+        else:
+            story += left
         if jars:
             sites = ", ".join(dict.fromkeys(j["site"] for j in jars if j.get("site")))
             story += [Paragraph(f"<b>BIOPSIA:</b> SÍ &nbsp;&nbsp;&nbsp; <b>LUGAR:</b> {_e(sites.upper())} &nbsp;&nbsp;&nbsp; "

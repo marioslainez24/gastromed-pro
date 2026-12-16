@@ -46,7 +46,12 @@ se sustituye por una opción gratuita. Portal del paciente, reserva en línea, t
   con barra fija «☑ Marcar todas para el informe» / «☐ Quitar todas» / contador «N de M en el informe» / «💾 Guardar fotos», y en cada
   foto la casilla grande «En el informe», el sitio (sale debajo de la foto) y la leyenda; las marcas numeradas siguen. Guarda todo en una
   transacción con una auditoría. La ruta antigua por foto sigue existiendo.
-- Pruebas: 267 pasan (`tests/test_v034.py`; se adaptaron 3 pruebas de v0.20/v0.22 que buscaban los menús). Navegador: 6 fotos subidas,
+- **Dibujo del órgano en «Por segmentos»** (pedido el mismo día, con su ejemplo 2): a la derecha de los hallazgos un dibujo ORIGINAL
+  vectorial (`app/organ_art.py`, sin imágenes de internet) con los colores de la paleta: estómago con esófago, duodeno y lago gástrico
+  (EDA); colon con ciego, apéndice, haustras y recto (colonoscopia y rectosigmoidoscopia); árbol biliar, vesícula, colédoco, duodeno en
+  «C» y páncreas con su conducto (CPRE y USE). Debajo del dibujo va la PRIMERA foto marcada para el informe; las demás, 4 por fila abajo.
+  Se usa `ImageAndFlowables` con `_SideBox` (la columna derecha no admite una tabla directamente).
+- Pruebas: 268 pasan (`tests/test_v034.py`; se adaptaron 3 pruebas de v0.20/v0.22 que buscaban los menús). Navegador: 6 fotos subidas,
   «Marcar todas» y guardar, sin errores.
 
 ## Etapa 33 · 8-dic-2026 · Logos por clínica en todo, acceso desde fuera, tipos de consulta y FibroScan (v0.33.0 · PUBLICADA 8-dic-2026 como v0.33.0-37)
